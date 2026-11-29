@@ -54,17 +54,60 @@ export function dropSegment(
   const isCurrent = record.seg !== undefined && record.seg.from === from && record.seg.to === to;
   if (!exists && !isCurrent) return null;
 
+  const entry = segHistory.find((item) => item.from === from && item.to === to);
   const muteSegs = [...(record.muteSegs ?? [])];
-  if (!muteSegs.some((item) => item.from === from && item.to === to)) muteSegs.push({ from, to });
+  const muted = {
+    from,
+    to,
+    ...(entry?.at !== undefined ? { at: entry.at } : {}),
+    ...(entry?.times !== undefined ? { times: entry.times } : {}),
+    ...(isCurrent ? { wasSeg: true } : {}),
+  };
+  const kept = muteSegs.filter((item) => item.from !== from || item.to !== to);
+  kept.push(muted);
 
   const next: RhythmRecord = {
     ...record,
     segHistory: segHistory.filter((item) => item.from !== from || item.to !== to),
-    muteSegs: muteSegs.slice(-8),
+    muteSegs: kept.slice(-8),
   };
   if (isCurrent) delete next.seg;
   saveRhythm({ ...records, [songId]: next });
   return { songId, title, from, to, record };
+}
+
+/**
+ * 恢复划掉的一段（v0.196.0）：把划掉时记下的日期 / 次数放回段历史，
+ * 如果它当时是「上次只练」那段，也一起还回去；没有快照的老数据按今天、1 次算。
+ */
+export function unmuteSegment(
+  songId: string,
+  from: number,
+  to: number,
+  today: string,
+): RhythmRecord | null {
+  const records = loadRhythm();
+  const record = records[songId];
+  if (!record) return null;
+  const muteSegs = record.muteSegs ?? [];
+  const muted = muteSegs.find((item) => item.from === from && item.to === to);
+  if (muted === undefined) return null;
+
+  const rest = muteSegs.filter((item) => item.from !== from || item.to !== to);
+  const history = [...(record.segHistory ?? [])].filter(
+    (item) => item.from !== from || item.to !== to,
+  );
+  history.push({ from, to, at: muted.at ?? today, times: muted.times ?? 1 });
+
+  const next: RhythmRecord = {
+    ...record,
+    segHistory: history.slice(-8),
+    ...(muted.wasSeg === true ? { seg: { from, to } } : {}),
+  };
+  if (rest.length > 0) next.muteSegs = rest;
+  else delete next.muteSegs;
+  saveRhythm({ ...records, [songId]: next });
+  return next;
 }
 
 /** 撤销：把划掉之前那条记录原样写回去。 */

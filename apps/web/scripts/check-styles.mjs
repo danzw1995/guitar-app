@@ -2017,6 +2017,26 @@ expect(
   })(),
 );
 
+expect(
+  "「这周多少分钟」是行内小链接、划掉的段整行能点、恢复两个字靠右 (v0.196.0)",
+  (() => {
+    const week = anyDecls(".song-seg-week");
+    const mute = anyDecls(".song-seg-mute-row");
+    const restore = anyDecls(".song-seg-restore");
+    const note = anyDecls(".song-seg-note");
+    return (
+      (week.get("border") || "").includes("0") &&
+      (week.get("background") || "") === "none" &&
+      (week.get("cursor") || "") === "pointer" &&
+      Number.parseInt(mute.get("min-height") || "0", 10) >= 40 &&
+      (mute.get("border") || "").includes("dashed") &&
+      (restore.get("margin-left") || "") === "auto" &&
+      (restore.get("color") || "") === "var(--accent)" &&
+      Number.parseInt(note.get("font-size") || "0", 10) <= 12
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

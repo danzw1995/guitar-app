@@ -7913,6 +7913,82 @@ try {
       String(v195Mute.rows) + " 行 / 划掉记 " + v195Mute.mute + " / 卡上「" + v195Card.text + "」）",
   );
 
+  // 18al) v0.196.0：这周多少分钟点开看每天；折线点一下说清有没有录音；划掉的段能恢复
+  js(
+    "(() => {" +
+      "sessionStorage.setItem('chk44.rhythm', localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk44.steady', localStorage.getItem('guitar.steady.v1') ?? '[]');" +
+      "const day = (offset) => { const d = new Date(Date.now() - offset * 86400000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify({" +
+        "'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: day(0), title: '小星星 · 整首连弹', wholeRuns: 1, steadyHistory: [{ date: '2026-11-20', bpm: 76, stdevMs: 14, fromBar: 2, toBar: 3 }, { date: '2026-11-28', bpm: 92, stdevMs: 9, fromBar: 2, toBar: 3 }], days: [{ date: day(0), minutes: 6 }], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25', times: 1 }, { from: 2, to: 3, at: '2026-11-28', times: 4 }], muteSegs: [{ from: 3, to: 4, at: '2026-11-28', times: 2 }], history: [] }" +
+      "}));" +
+      "localStorage.setItem('guitar.steady.v1', JSON.stringify([{ id: 'seed-1', date: '2026-11-28', bpm: 92, stdevMs: 9, bars: 8, audio: 'data:audio/webm;base64,AAAA' }]));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1500);
+  const v196Week = JSON.parse(
+    plain(
+      js("(() => { const week = document.querySelector('.song-seg-week'); const before = document.querySelectorAll('[data-seg-week]').length; week?.click(); return JSON.stringify({ before, text: week?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', expanded: week?.getAttribute('aria-expanded') ?? '' }); })()"),
+    ),
+  );
+  await sleep(400);
+  const v196WeekOpen = JSON.parse(
+    plain(
+      js("(() => { const list = document.querySelector('[data-seg-week]'); const week = document.querySelector('.song-seg-week'); return JSON.stringify({ count: document.querySelectorAll('[data-seg-week] li').length, text: list?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', expanded: week?.getAttribute('aria-expanded') ?? '' }); })()"),
+    ),
+  );
+  // 键盘 Enter = 听最近那一遍（2026-11-28 那条有录音）
+  js("(() => { const curve = document.querySelector('.song-seg-curve'); curve?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 'ok'; })()");
+  await sleep(600);
+  const v196Audio = JSON.parse(
+    plain(
+      js("(() => { const note = document.querySelector('.song-seg-note'); return JSON.stringify({ text: note?.textContent?.replace(/\\s+/g, ' ').trim() ?? '' }); })()"),
+    ),
+  );
+  // 点折线最左端 = 2026-11-20 那一遍（没有录音）
+  js("(() => { const curve = document.querySelector('.song-seg-curve'); const box = curve.getBoundingClientRect(); curve.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: box.left + 1, clientY: box.top + box.height / 2 })); return 'ok'; })()");
+  await sleep(400);
+  const v196NoAudio = JSON.parse(
+    plain(
+      js("(() => { const note = document.querySelector('.song-seg-note'); return JSON.stringify({ text: note?.textContent?.replace(/\\s+/g, ' ').trim() ?? '' }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-mute-row')?.click(); return 'ok'; })()");
+  await sleep(700);
+  const v196Restore = JSON.parse(
+    plain(
+      js("(() => { const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}'); const rec = raw['song-star-run'] ?? {}; return JSON.stringify({ rows: document.querySelectorAll('.song-seg-item').length, mutes: document.querySelectorAll('.song-seg-mute-row').length, mute: (rec.muteSegs ?? []).length, history: (rec.segHistory ?? []).map((item) => item.from + '-' + item.to + ':' + (item.times ?? 1)).join(','), seg: rec.seg ? rec.seg.from + '-' + rec.seg.to : '' }); })()"),
+    ),
+  );
+  js(
+    "(() => {" +
+      "localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk44.rhythm') ?? '{}');" +
+      "localStorage.setItem('guitar.steady.v1', sessionStorage.getItem('chk44.steady') ?? '[]');" +
+      "return 'ok';" +
+    "})()",
+  );
+  log(
+    v196Week.before === 0 &&
+      v196Week.text.includes("这周 6 分钟") &&
+      v196WeekOpen.expanded === "true" &&
+      v196WeekOpen.count >= 1 &&
+      v196WeekOpen.text.includes("分钟") &&
+      v196Audio.text.includes("第 2–3 小节") &&
+      (v196Audio.text.includes("正在放") || v196Audio.text.includes("放不出来")) &&
+      v196NoAudio.text.includes("没存录音") &&
+      v196Restore.rows === 3 &&
+      v196Restore.mutes === 0 &&
+      v196Restore.mute === 0 &&
+      v196Restore.history === "1-2:1,2-3:4,3-4:2" &&
+      v196Restore.seg === "2-3",
+    "统计页：「这周」点开看每天、折线点一下说清有没有录音、划掉的段能一键恢复（" +
+      v196Week.text + " · 展开 " + String(v196WeekOpen.count) + " 天 · 录音「" + v196Audio.text.slice(0, 24) +
+      "」· 没有时「" + v196NoAudio.text.slice(0, 20) + "」· 恢复后 " + String(v196Restore.rows) + " 行 / " +
+      v196Restore.history + "）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

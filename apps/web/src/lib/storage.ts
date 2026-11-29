@@ -319,10 +319,18 @@ export interface SegPoint {
   times?: number;
 }
 
-/** 划掉、不再推荐的一段（v0.195.0）：只有区间，不带日期与次数。 */
+/** 划掉、不再推荐的一段（v0.195.0）。
+ *  v0.196.0 起顺手把「划掉那一刻」的样子记下来（哪天数、练过几次、是不是当时的「上次只练」），
+ *  统计页那个「恢复」入口才能把它原样放回列表，而不是只留下一串区间。 */
 export interface MuteSeg {
   from: number;
   to: number;
+  /** 划掉时这一段最后一次是哪天（v0.196.0） */
+  at?: string;
+  /** 划掉时这一段一共练过几次（v0.196.0） */
+  times?: number;
+  /** 划掉时它正好是卡片上那句「上次只练第 N–M 小节」（v0.196.0） */
+  wasSeg?: boolean;
 }
 
 /** 某一天在这个条目上练了多少分钟（v0.195.0）。 */
@@ -520,14 +528,39 @@ function parseSegHistory(value: unknown): SegPoint[] {
     .slice(-8);
 }
 
-/** 划掉、不再推荐的段（v0.195.0）：只收合法区间，同一段只留一条，最多 8 段。 */
+/** 划掉、不再推荐的段（v0.195.0）：只收合法区间，同一段只留一条，最多 8 段。
+ *  v0.196.0 起把当时的日期 / 次数 / 是不是「上次只练」也留着，供「恢复」入口放回列表。 */
 function parseMuteSegs(value: unknown): MuteSeg[] {
   if (!Array.isArray(value)) return [];
   const kept = new Map<string, MuteSeg>();
   for (const raw of value) {
     const seg = parseSeg(raw);
     if (seg === null) continue;
-    kept.set(`${seg.from}-${seg.to}`, seg);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const item = raw as Record<string, unknown>;
+    const at = typeof item.at === "string" && isValidDateKey(item.at) ? item.at : undefined;
+    const timesRaw = Number(item.times);
+    const times = Number.isInteger(timesRaw) && timesRaw > 0 ? Math.min(999, timesRaw) : undefined;
+    const next: MuteSeg = { from: seg.from, to: seg.to };
+    if (at !== undefined) next.at = at;
+    if (times !== undefined) next.times = times;
+    if (item.wasSeg === true) next.wasSeg = true;
+    const previous = kept.get(`${seg.from}-${seg.to}`);
+    // 同一条出现两次：日期新的留下，次数取大的
+    if (previous === undefined) kept.set(`${seg.from}-${seg.to}`, next);
+    else {
+      kept.set(`${seg.from}-${seg.to}`, {
+        ...(next.wasSeg === true || previous.wasSeg === true ? { wasSeg: true } : {}),
+        from: seg.from,
+        to: seg.to,
+        ...(previous.at !== undefined || next.at !== undefined
+          ? { at: (next.at ?? "") >= (previous.at ?? "") ? next.at ?? previous.at : previous.at }
+          : {}),
+        ...(previous.times !== undefined || next.times !== undefined
+          ? { times: Math.max(previous.times ?? 1, next.times ?? 1) }
+          : {}),
+      });
+    }
   }
   return [...kept.values()].slice(-8);
 }

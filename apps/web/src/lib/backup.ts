@@ -235,6 +235,8 @@ function mergeSegHistory(current: unknown, incoming: unknown): Dict[] {
  * 划掉、不再推荐的段（v0.195.0）：两边合起来取并集。
  *
  * 「不想再看见」是用户意图，任一边划掉都算数；同一段只留一条，最多 8 段。
+ * v0.196.0 起顺带保住「划掉那一刻」的快照（哪天数 / 几次 / 是不是当时的「上次只练」），
+ * 恢复入口靠它把这一段原样放回列表：日期取新的、次数取大的。
  */
 function mergeMuteSegs(current: unknown, incoming: unknown): Dict[] {
   const kept = new Map<string, Dict>();
@@ -243,7 +245,21 @@ function mergeMuteSegs(current: unknown, incoming: unknown): Dict[] {
     const from = num(raw.from);
     const to = num(raw.to);
     if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > 99) continue;
-    kept.set(`${from}-${to}`, { from, to });
+    const at = typeof raw.at === "string" && isValidDateKey(raw.at) ? raw.at : "";
+    const timesRaw = num(raw.times);
+    const times = Number.isInteger(timesRaw) && timesRaw > 0 ? Math.min(999, timesRaw) : 0;
+    const key = `${from}-${to}`;
+    const previous = kept.get(key);
+    const wasSeg = raw.wasSeg === true || previous?.wasSeg === true;
+    const bestAt = at >= String(previous?.at ?? "") ? at : String(previous?.at ?? "");
+    const bestTimes = Math.max(times, Number(previous?.times ?? 0));
+    kept.set(key, {
+      from,
+      to,
+      ...(wasSeg ? { wasSeg: true } : {}),
+      ...(bestAt ? { at: bestAt } : {}),
+      ...(bestTimes > 0 ? { times: bestTimes } : {}),
+    });
   }
   return [...kept.values()].slice(-8);
 }

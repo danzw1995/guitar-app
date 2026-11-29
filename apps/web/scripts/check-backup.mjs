@@ -484,7 +484,7 @@ test("合并「划掉的段」与「每天练多久」：划掉的取并集、�
       sessions: 3,
       minutes: 9,
       lastAt: "2026-11-21",
-      muteSegs: [{ from: 4, to: 6 }, { from: 1, to: 2 }, { from: 0, to: 0 }, { from: 3, to: 2 }],
+      muteSegs: [{ from: 4, to: 6, at: "2026-11-21", times: 5 }, { from: 1, to: 2, wasSeg: true, times: 2 }, { from: 0, to: 0 }, { from: 3, to: 2 }],
       days: [
         { date: "2026-11-20", minutes: 4 },
         { date: "2026-11-21", minutes: 6 },
@@ -500,10 +500,10 @@ test("合并「划掉的段」与「每天练多久」：划掉的取并集、�
   assert.deepEqual(
     record.muteSegs,
     [
-      { from: 1, to: 2 },
-      { from: 4, to: 6 },
+      { from: 1, to: 2, wasSeg: true, times: 2 },
+      { from: 4, to: 6, at: "2026-11-21", times: 5 },
     ],
-    "两边划掉的段都算数，同一段只留一条，坏区间丢掉",
+    "两边划掉的段都算数，同一段只留一条，坏区间丢掉；「划掉那一刻」的日期和次数跟着走（v0.196.0）",
   );
   assert.deepEqual(
     record.days,

@@ -31,7 +31,7 @@ import {
 } from "@guitar/core";
 import { LEVELS, LEVEL_IDS, MAX_TOTAL_STARS } from "../lib/levels";
 import { loadChords, loadDaily, loadEar, loadGoals, loadPauses, loadPractice, loadProgress, loadRhythm, loadSettings, loadSkips, removePause, saveGoals, savePauses, saveSettings, skipsOf, type DailyMap, type SegPoint } from "../lib/storage";
-import { dropSegment, restoreSegment, visibleSegHistory, type DroppedSegment } from "../lib/segments";
+import { dropSegment, restoreSegment, unmuteSegment, visibleSegHistory, type DroppedSegment } from "../lib/segments";
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
@@ -400,6 +400,8 @@ export default function Stats() {
       runSeg: run?.seg,
       /** 圈着练过的每一段（v0.192.0），带练过几次（v0.193.0）。划掉过的不进列表（v0.195.0）。 */
       segHistory: visibleSegHistory(run),
+      /** 划掉的段（v0.196.0）：统计页给一个「恢复」入口，不用非得抓住撤销提示条。 */
+      muteSegs: run?.muteSegs ?? [],
       /** 这一首每天练了多久（v0.195.0）：分组小标题算「这周练了多少分钟」。 */
       days: run?.days ?? [],
       best,
@@ -451,11 +453,76 @@ export default function Stats() {
       const total = row.segHistory.reduce((sum, seg) => sum + (seg.times ?? 1), 0);
       // 这一首最近七天练了多久（v0.195.0）：只在练过的日子上累加
       const week = minutesInDays(row.days, weekStart, today);
-      return { song: row.song, rows, total, week };
+      // 点开「这周 X 分钟」看的那几条（v0.196.0）
+      const weekDays = row.days
+        .filter((item) => item.date >= weekStart && item.date <= today)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      return { song: row.song, rows, total, week, weekDays };
     })
     .filter((group) => group.rows.length > 0)
     .sort((a, b) => b.total - a.total || b.rows[0].seg.at.localeCompare(a.rows[0].seg.at))
     .slice(0, 5);
+
+  /** 「这周练了多久」点开看每天（v0.196.0）：一次只开一首，不然页面更长。 */
+  const [openWeek, setOpenWeek] = useState<string | null>(null);
+  /** 划掉的段（v0.196.0）：撤销提示条会消失，这里给一个长期在的「恢复」入口。 */
+  const mutedSegRows = songRows
+    .flatMap((row) => row.muteSegs.map((seg) => ({ song: row.song, seg })))
+    .slice(0, 8);
+  /** 折线上点一下听那一遍（v0.196.0）：判稳时勾过「录下来」的才有音频。 */
+  const [segAudioNote, setSegAudioNote] = useState<string | null>(null);
+  const segAudioRef = useRef<HTMLAudioElement | null>(null);
+  /** 每次点折线换一个号（v0.196.0）：上一遍的 play/ended 回调晚到时别改掉这一遍的文案。 */
+  const segAudioToken = useRef(0);
+  useEffect(
+    () => () => {
+      segAudioRef.current?.pause();
+    },
+    [],
+  );
+  /** 折线上点的一点落在第几个（v0.196.0）：64×18 的小图，按横向比例取最近的。 */
+  const segmentIndexAt = (count: number, element: SVGSVGElement, clientX: number): number => {
+    if (count <= 1) return 0;
+    const box = element.getBoundingClientRect();
+    const ratio = box.width > 0 ? (clientX - box.left) / box.width : 1;
+    return Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))));
+  };
+  /** 放这一段第 index 那一遍的录音（v0.196.0）：没有录音就说清楚为什么。 */
+  const playSegmentRun = (
+    title: string,
+    range: string,
+    series: { date: string; bpm: number }[],
+    index: number,
+  ): void => {
+    const point = series[index];
+    if (point === undefined) return;
+    const token = segAudioToken.current + 1;
+    segAudioToken.current = token;
+    const run = loadRuns().find(
+      (item) => item.date === point.date && Math.round(item.bpm) === point.bpm,
+    );
+    segAudioRef.current?.pause();
+    segAudioRef.current = null;
+    if (run?.audio === undefined) {
+      setSegAudioNote(
+        `「${title} 第 ${range} 小节 · ${point.date.slice(5)}」那一遍没存录音——判稳时在面板里勾上「录下来」才有。`,
+      );
+      return;
+    }
+    const audio = new Audio(run.audio);
+    segAudioRef.current = audio;
+    audio.onended = () => {
+      if (segAudioToken.current === token) setSegAudioNote(null);
+    };
+    setSegAudioNote(`正在放「${title} 第 ${range} 小节 · ${point.date.slice(5)}」那一遍的录音。`);
+    void audio.play().catch(() => {
+      // 浏览器没让放（自动播放策略、格式不支持）也别留个假的「正在放」
+      if (segAudioToken.current !== token) return;
+      setSegAudioNote(
+        `「${title} 第 ${range} 小节 · ${point.date.slice(5)}」那一遍的录音放不出来——浏览器没让放。`,
+      );
+    });
+  };
 
   // 和弦转换：四组进行各自练到多快（`guitar.chords.v1`，v0.59.0 起）
   const chords = loadChords();
@@ -1922,16 +1989,40 @@ export default function Stats() {
                       {group.song.title}
                       <span className="muted">
                         {" · "}圈着练过 {group.total} 次
-                        {group.week.minutes > 0
-                          ? ` · 这周 ${group.week.minutes} 分钟 / ${group.week.days} 天`
-                          : ""}
+                        {group.week.minutes > 0 && (
+                          <>
+                            {" · "}
+                            <button
+                              type="button"
+                              className="song-seg-week"
+                              aria-expanded={openWeek === group.song.id}
+                              title="点一下看这周是哪几天练的"
+                              onClick={() =>
+                                setOpenWeek((current) =>
+                                  current === group.song.id ? null : group.song.id,
+                                )
+                              }
+                            >
+                              这周 {group.week.minutes} 分钟 / {group.week.days} 天
+                            </button>
+                          </>
+                        )}
                       </span>
                     </h4>
+                    {openWeek === group.song.id && (
+                      <ul className="song-seg-week-list" data-seg-week={group.song.id}>
+                        {group.weekDays.map((item) => (
+                          <li key={item.date}>
+                            {item.date.slice(5)} · {Math.round(item.minutes)} 分钟
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <ul className="song-seg-list">
                       {group.rows.map((item) => {
                         const range =
                           item.seg.from === item.seg.to
-                            ? item.seg.from
+                            ? String(item.seg.from)
                             : `${item.seg.from}–${item.seg.to}`;
                         const pace = item.pace;
                         const series = item.series;
@@ -1981,18 +2072,33 @@ export default function Stats() {
                                         : "（跟上次一样快）"}
                                 </span>
                               )}
-                              {spark !== null && lastDot !== null && firstRun !== undefined && (
-                                <svg
-                                  className="song-seg-curve"
-                                  viewBox="0 0 64 18"
-                                  role="img"
-                                  aria-label={`${group.song.title} 第 ${range} 小节：${firstRun.date.slice(5)} 的 ${firstRun.bpm} BPM，到 ${lastRun.date.slice(5)} 的 ${lastRun.bpm} BPM，练过 ${series.length} 次`}
-                                >
-                                  <path d={spark.d} />
-                                  <circle cx={lastDot.x} cy={lastDot.y} r={1.8} />
-                                </svg>
-                              )}
                             </button>
+                            {spark !== null && lastDot !== null && firstRun !== undefined && (
+                              <svg
+                                className="song-seg-curve"
+                                viewBox="0 0 64 18"
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`${group.song.title} 第 ${range} 小节：${firstRun.date.slice(5)} 的 ${firstRun.bpm} BPM，到 ${lastRun.date.slice(5)} 的 ${lastRun.bpm} BPM，练过 ${series.length} 次；点一下听那一遍的录音`}
+                                onClick={(event) =>
+                                  playSegmentRun(
+                                    group.song.title,
+                                    range,
+                                    series,
+                                    segmentIndexAt(series.length, event.currentTarget, event.clientX),
+                                  )
+                                }
+                                onKeyDown={(event: KeyboardEvent<SVGSVGElement>) => {
+                                  if (event.key !== "Enter" && event.key !== " ") return;
+                                  event.preventDefault();
+                                  playSegmentRun(group.song.title, range, series, series.length - 1);
+                                }}
+                              >
+                                <title>点一下听那一遍的录音（判稳时勾过「录下来」才有）</title>
+                                <path d={spark.d} />
+                                <circle cx={lastDot.x} cy={lastDot.y} r={1.8} />
+                              </svg>
+                            )}
                             <button
                               type="button"
                               className="song-seg-drop"
@@ -2020,6 +2126,49 @@ export default function Stats() {
                   </section>
                 ))}
               </div>
+              {segAudioNote !== null && (
+                <p className="song-seg-note" role="status">
+                  {segAudioNote}
+                </p>
+              )}
+            </>
+          )}
+          {mutedSegRows.length > 0 && (
+            <>
+              <h3 className="stat-sub">
+                划掉的段
+                <span className="stat-sub-note">点一下放回上面那张列表（v0.196.0）</span>
+              </h3>
+              <ul className="song-seg-mutes" data-seg-mutes="">
+                {mutedSegRows.map((item) => {
+                  const range =
+                    item.seg.from === item.seg.to
+                      ? item.seg.from
+                      : `${item.seg.from}–${item.seg.to}`;
+                  return (
+                    <li key={`${item.song.id}-${item.seg.from}-${item.seg.to}`}>
+                      <button
+                        type="button"
+                        className="song-seg-mute-row"
+                        title="点一下：恢复这一段，重新进「最常练的小段」"
+                        onClick={() => {
+                          unmuteSegment(`${item.song.id}-run`, item.seg.from, item.seg.to, today);
+                          setSegBump((value) => value + 1);
+                        }}
+                      >
+                        <span>
+                          {item.song.title} 第 {range} 小节
+                        </span>
+                        <span className="muted">
+                          {item.seg.times !== undefined ? `练过 ${item.seg.times} 次` : "已划掉"}
+                          {item.seg.at !== undefined ? ` · ${item.seg.at.slice(5)}` : ""}
+                        </span>
+                        <span className="song-seg-restore">恢复</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </>
           )}
           {wholeCurves.length > 0 && (
