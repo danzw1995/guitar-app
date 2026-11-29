@@ -7423,6 +7423,32 @@ button.steady-best-tag:hover {
   white-space: nowrap;
 }
 
+/* 「上次只练 第 2–3 小节」点一下就按那一段圈回去（v0.192.0）：夹在角标文字里，别撑高 */
+.song-seg,
+.song-row-seg {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.song-seg:hover,
+.song-row-seg:hover,
+.song-seg:focus-visible,
+.song-row-seg:focus-visible {
+  color: var(--accent);
+}
+
+.song-seg:focus-visible,
+.song-row-seg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .song-card.song-last {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(232, 176, 75, 0.35);

@@ -193,6 +193,30 @@ function mergePoints(
     .slice(-cap);
 }
 
+/** 圈着练过的那几段（v0.192.0）：同一段（from–to）只留日期更新的那条，最多 8 条。 */
+function mergeSegHistory(current: unknown, incoming: unknown): Dict[] {
+  const kept = new Map<string, Dict>();
+  const list = [
+    ...(Array.isArray(current) ? current : []),
+    ...(Array.isArray(incoming) ? incoming : []),
+  ];
+  for (const raw of list) {
+    if (!isDict(raw)) continue;
+    const from = num(raw.from);
+    const to = num(raw.to);
+    const at = typeof raw.at === "string" ? raw.at : "";
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || !at) continue;
+    const key = `${from}-${to}`;
+    const previous = kept.get(key);
+    if (previous === undefined || String(previous.at) <= at) {
+      kept.set(key, { from, to, at });
+    }
+  }
+  return [...kept.values()]
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+    .slice(-8);
+}
+
 function mergeRhythm(current: unknown, incoming: unknown): Dict {
   const merged: Dict = { ...(isDict(current) ? current : {}) };
   if (!isDict(incoming)) return merged;
@@ -216,6 +240,7 @@ function mergeRhythm(current: unknown, incoming: unknown): Dict {
       lastAt: lastAt ?? "",
       history: mergePoints(mine.history, value.history, "bpm", Math.max, 60),
       steadyHistory: mergePoints(mine.steadyHistory, value.steadyHistory, "stdevMs", Math.min, 24),
+      segHistory: mergeSegHistory(mine.segHistory, value.segHistory),
       ...(stdevs.length ? { steadyStdev: Math.min(...stdevs) } : {}),
     };
   }

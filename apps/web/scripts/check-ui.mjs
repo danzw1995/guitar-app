@@ -7595,6 +7595,97 @@ try {
       v191bChip + "」· 卡上「" + v191bSeg + "」· 筛出 " + v191bCards + " 张）",
   );
 
+  // 18ah) v0.192.0：「上次只练」点一下按那一段圈回去；圈段记多次；判过稳筛空时给「去走一首」
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk38.rhythm', JSON.stringify(raw));" +
+      "const today = new Date().toLocaleDateString('sv-SE');" +
+      "raw['song-star-run'] = { bestBpm: 92, sessions: 2, minutes: 6, lastAt: today, title: '小星星 · 整首连弹', wholeRuns: 1, wholeHistory: [{ date: today, bpm: 92 }], steadyHistory: [{ date: today, bpm: 92, stdevMs: 9.5 }], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25' }, { from: 2, to: 3, at: today }], history: [] };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk38.settings', JSON.stringify(settings));" +
+      "settings.songJudgeOnly = false;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const v192Seg = JSON.parse(
+    plain(
+      js("(() => { const card = [...document.querySelectorAll('.song-card')].find((node) => (node.textContent ?? '').includes('小星星')); const seg = card?.querySelector('.song-seg'); return JSON.stringify({ text: seg?.textContent?.trim() ?? '', title: seg?.getAttribute('title') ?? '' }); })()"),
+    ),
+  );
+  js("(() => { const card = [...document.querySelectorAll('.song-card')].find((node) => (node.textContent ?? '').includes('小星星')); card?.querySelector('.song-seg')?.click(); return 'ok'; })()");
+  await sleep(900);
+  const v192Loop = JSON.parse(
+    plain(
+      js("(() => JSON.stringify({ from: document.querySelector('.follow select[aria-label=\"循环从第几小节开始\"]')?.value ?? '', to: document.querySelector('.follow select[aria-label=\"循环到第几小节结束\"]')?.value ?? '', head: document.querySelector('.follow h3')?.textContent ?? '' }))()"),
+    ),
+  );
+  js(
+    "(() => {" +
+      "const set = (selector, value) => { const node = document.querySelector(selector); if (!node) return; const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set; setter?.call(node, value); node.dispatchEvent(new Event('change', { bubbles: true })); };" +
+      "set('.follow select[aria-label=\"循环从第几小节开始\"]', '4');" +
+      "set('.follow select[aria-label=\"循环到第几小节结束\"]', '5');" +
+      "return 'ok';" +
+    "})()",
+  );
+  await sleep(400);
+  js("(() => { [...document.querySelectorAll('.follow .btn')].find((node) => (node.textContent ?? '').trim() === '收起')?.click(); return 'ok'; })()");
+  await sleep(600);
+  const v192History = JSON.parse(
+    plain(
+      js("(() => { const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}'); const card = [...document.querySelectorAll('.song-card')].find((node) => (node.textContent ?? '').includes('小星星')); return JSON.stringify({ history: raw['song-star-run']?.segHistory ?? [], seg: raw['song-star-run']?.seg ?? null, text: card?.querySelector('.song-seg')?.textContent?.trim() ?? '' }); })()"),
+    ),
+  );
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "delete raw['song-star-run'];" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "settings.songJudgeOnly = true;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const v192Empty = JSON.parse(
+    plain(
+      js("(() => { const empty = document.querySelector('.song-empty'); return JSON.stringify({ text: empty?.textContent?.trim() ?? '', hasGo: Boolean(empty?.querySelector('.song-legend-go')) }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-empty .song-legend-go')?.click(); return 'ok'; })()");
+  await sleep(1300);
+  const v192Go = plain(js("(() => String(document.querySelector('.follow h3')?.textContent ?? ''))()"));
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(sessionStorage.getItem('chk38.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(sessionStorage.getItem('chk38.settings') ?? 'null'); if (settings) localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  const v192Last = v192History.history[v192History.history.length - 1] ?? {};
+  log(
+    v192Seg.text.includes("上次只练 第 2–3 小节") &&
+      v192Seg.title.includes("11-25 练的 第 1–2 小节") &&
+      v192Loop.from === "2" &&
+      v192Loop.to === "3" &&
+      String(v192Loop.head).includes("整首连弹") &&
+      v192History.history.length === 3 &&
+      v192Last.from === 4 &&
+      v192Last.to === 5 &&
+      v192History.text.includes("上次只练 第 4–5 小节") &&
+      v192Empty.text.includes("去走一首") &&
+      v192Empty.hasGo &&
+      v192Go.includes("整首连弹"),
+    "曲目页：「上次只练」点一下按那一段圈回去、圈段记得住多次、判过稳筛空时有「去走一首」（卡上「" +
+      v192Seg.text + "」· 圈住 " + v192Loop.from + "–" + v192Loop.to + " · 段数 " + v192History.history.length + " · 最新 " + String(v192Last.from) + "–" + String(v192Last.to) + " · 空态「" + v192Empty.text.slice(0, 12) + "」）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

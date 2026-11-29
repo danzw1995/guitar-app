@@ -162,6 +162,8 @@ for (const device of VIEWPORTS) {
       // 和它同一行还有文字说明，不按 40×40 的点按目标要求。
       // 「走过整首」是卡片右上角的角标（v0.183.0，v0.184.0 起可点），同一张卡里还有
       // 「整首连弹」那个大按钮，走的是同一条路。
+      // 「上次只练 第 2–3 小节」（v0.192.0）是那行角标里的一个小按钮，同一张卡里
+      // 照样有「整首连弹」这个大按钮，点它也能到同一处。
       const smallButtons = [...document.querySelectorAll("main button, main .btn")]
         .filter(
           (node) =>
@@ -169,7 +171,9 @@ for (const device of VIEWPORTS) {
             !node.classList.contains("pb-done-tag") &&
             !node.classList.contains("steady-best-tag") &&
             !node.classList.contains("judge-tag") &&
-            !node.classList.contains("song-ran-corner"),
+            !node.classList.contains("song-ran-corner") &&
+            !node.classList.contains("song-seg") &&
+            !node.classList.contains("song-row-seg"),
         )
         .filter((node) => {
           const rect = node.getBoundingClientRect();

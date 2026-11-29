@@ -23,6 +23,7 @@ import {
   saveRhythm,
   saveSettings,
   type RhythmRecords,
+  type SegPoint,
 } from "../lib/storage";
 import { pushRound } from "../lib/rounds";
 import { pushSteadyPoint } from "../lib/steady";
@@ -40,6 +41,21 @@ interface FollowTarget {
 }
 
 /** 曲目页（v0.174.0）：把碎片练习串成「能弹一首」。 */
+/** 卡片上「上次只练…」那枚按钮的悬浮说明（v0.192.0）：列出最近练过的几段。 */
+function segTitle(row: { seg?: { from: number; to: number }; segHistory?: SegPoint[] }): string {
+  const history = row.segHistory ?? [];
+  const head = "点一下：按这一段圈回去，再走一遍";
+  if (history.length === 0) return head;
+  const list = [...history]
+    .reverse()
+    .slice(0, 3)
+    .map(
+      (item) =>
+        `${item.at.slice(5)} 练的 第 ${item.from === item.to ? item.from : `${item.from}–${item.to}`} 小节`,
+    );
+  return `${head}。最近练过：${list.join("；")}`;
+}
+
 export default function Songs() {
   const { playTab, playTabs, stop } = useTone();
   const [records, setRecords] = useState<RhythmRecords>(() => loadRhythm());
@@ -98,7 +114,7 @@ export default function Songs() {
                 ? { text: "还差旋律", tone: "half" as const }
                 : { text: "还没练过", tone: "none" as const };
         const runRecord = records[`${song.id}-run`];
-        return { song, melodyId, strumId, melodyBest, strumBest, tone, badge, wholeRuns: runRecord?.wholeRuns ?? 0, wholeHistory: runRecord?.wholeHistory ?? [], runJudged: (runRecord?.steadyHistory?.length ?? 0) > 0, seg: runRecord?.seg, lastAt: [records[melodyId]?.lastAt ?? "", records[strumId]?.lastAt ?? "", runRecord?.lastAt ?? ""].sort().slice(-1)[0] ?? "" };
+        return { song, melodyId, strumId, melodyBest, strumBest, tone, badge, wholeRuns: runRecord?.wholeRuns ?? 0, wholeHistory: runRecord?.wholeHistory ?? [], runJudged: (runRecord?.steadyHistory?.length ?? 0) > 0, seg: runRecord?.seg, segHistory: runRecord?.segHistory ?? [], lastAt: [records[melodyId]?.lastAt ?? "", records[strumId]?.lastAt ?? "", runRecord?.lastAt ?? ""].sort().slice(-1)[0] ?? "" };
       }),
     [records],
   );
@@ -217,12 +233,17 @@ export default function Songs() {
     saveRhythm(next);
   }
 
-  /** 圈着段收起面板（v0.191.0）：记一笔「上次只练了哪几小节」，卡片上就能写出来。 */
+  /** 圈着段收起面板（v0.191.0）：记一笔「上次只练了哪几小节」，卡片上就能写出来。
+   *  v0.192.0 起同时记进 segHistory（同一段再练只刷新日期、最多 8 段），卡片 title 里能列出最近几段。 */
   function rememberSegment(seg: { from: number; to: number }): void {
     if (!target) return;
     const previous = records[target.id];
     if (!previous) return;
-    const next: RhythmRecords = { ...records, [target.id]: { ...previous, seg } };
+    const kept = (previous.segHistory ?? []).filter(
+      (item) => item.from !== seg.from || item.to !== seg.to,
+    );
+    const segHistory = [...kept, { ...seg, at: today }].slice(-8);
+    const next: RhythmRecords = { ...records, [target.id]: { ...previous, seg, segHistory } };
     setRecords(next);
     saveRhythm(next);
   }
@@ -476,9 +497,22 @@ export default function Songs() {
                   <span className="song-whole" data-song-whole={wholeRuns}>
                     走通 {wholeRuns} 次
                     {wholeLast === undefined ? "" : ` · 最近 ${wholeLast} BPM`}
-                    {row.seg === undefined
-                      ? ""
-                      : ` · 上次只练 ${row.seg.from === row.seg.to ? `第 ${row.seg.from} 小节` : `第 ${row.seg.from}–${row.seg.to} 小节`}`}
+                    {row.seg === undefined ? null : (
+                      <>
+                        {" · "}
+                        <button
+                          type="button"
+                          className="song-seg"
+                          title={segTitle(row)}
+                          onClick={() => followRun(song, undefined, row.seg)}
+                        >
+                          上次只练{" "}
+                          {row.seg.from === row.seg.to
+                            ? `第 ${row.seg.from} 小节`
+                            : `第 ${row.seg.from}–${row.seg.to} 小节`}
+                        </button>
+                      </>
+                    )}
                   </span>
                 )}
               </div>
@@ -591,6 +625,11 @@ export default function Songs() {
           {judgeOnly
             ? "走过整首、并且判过稳的还没有——先在跟练里勾上「录下来自动判稳」，把一首从头走到尾。"
             : "这一类现在没有——换一个筛子看看。"}
+          {judgeOnly && (
+            <button type="button" className="btn-quiet song-legend-go" onClick={startFirstRun}>
+              去走一首 →
+            </button>
+          )}
         </p>
       )}
 

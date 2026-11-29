@@ -270,6 +270,13 @@ export interface RhythmRecord {
    */
   seg?: { from: number; to: number };
   /**
+   * 最近圈着练过的那几段（v0.192.0）：从旧到新，最多 8 条。
+   *
+   * `seg` 只留最后一次，看不出「上上周也单练过 1–2 小节」；这里按 from–to 去重，
+   * 同一段再练只把时间往新里写，卡片的 title 里能列出最近几段。
+   */
+  segHistory?: SegPoint[];
+  /**
    * 从头到尾一遍没停地走完过几次（v0.180.0）。
    *
    * 跟 `bestBpm` 分开记：速度只说明「弹到过多快」，这一条才说明「整首走通过了」——
@@ -288,6 +295,13 @@ export interface RhythmRecord {
 export interface WholeRunPoint {
   date: string;
   bpm: number;
+}
+
+/** 圈着练过的那一段：第几小节到第几小节、哪天练的（v0.192.0）。 */
+export interface SegPoint {
+  from: number;
+  to: number;
+  at: string;
 }
 
 /** 某一遍「稳不稳」：哪天、什么速度、标准差多少（毫秒）。 */
@@ -448,8 +462,24 @@ function parseSeg(value: unknown): { from: number; to: number } | null {
   return { from, to };
 }
 
-function parseRecords(raw: unknown): RhythmRecords {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+/** 圈着练过的那几段（v0.192.0）：同一段只留最新那条，从旧到新，最多 8 条。 */
+function parseSegHistory(value: unknown): SegPoint[] {
+  if (!Array.isArray(value)) return [];
+  const kept = new Map<string, SegPoint>();
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const item = raw as Record<string, unknown>;
+    const seg = parseSeg(item);
+    if (seg === null) continue;
+    if (typeof item.at !== "string" || !isValidDateKey(item.at)) continue;
+    kept.set(`${seg.from}-${seg.to}`, { ...seg, at: item.at });
+  }
+  return [...kept.values()]
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .slice(-8);
+}
+
+function parseRecords(raw: unknown): RhythmRecords {  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
 
   const records: RhythmRecords = {};
   for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
@@ -458,6 +488,7 @@ function parseRecords(raw: unknown): RhythmRecords {
     const bestBpm = Number(item.bestBpm);
     const spots = parseSpots(item.spots);
     const seg = parseSeg(item.seg);
+    const segHistory = parseSegHistory(item.segHistory);
     const steadyHistory = parseSteadyHistory(item.steadyHistory);
     const steadyStdevRaw = Number(item.steadyStdev);
     const steadyStdev =
@@ -476,7 +507,8 @@ function parseRecords(raw: unknown): RhythmRecords {
       steadyStdev === null &&
       steadyHistory.length === 0 &&
       wholeRuns === 0 &&
-      wholeHistory.length === 0
+      wholeHistory.length === 0 &&
+      segHistory.length === 0
     )
       continue;
     records[id] = {
@@ -488,6 +520,7 @@ function parseRecords(raw: unknown): RhythmRecords {
       hardest: parseHardest(item.hardest),
       ...(spots.length ? { spots } : {}),
       ...(seg ? { seg } : {}),
+      ...(segHistory.length ? { segHistory } : {}),
       ...(steadyStdev !== null ? { steadyStdev } : {}),
       ...(steadyHistory.length ? { steadyHistory } : {}),
       ...(wholeRuns > 0 ? { wholeRuns } : {}),

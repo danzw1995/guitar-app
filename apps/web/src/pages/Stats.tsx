@@ -1843,9 +1843,30 @@ export default function Stats() {
                   )}
                   {row.wholeRuns > 0 ? ` · 走通 ${row.wholeRuns} 次` : ""} · 练 {row.sessions} 次
                   {row.lastAt ? ` · ${row.lastAt.slice(5)}` : ""}
-                  {row.runSeg === undefined
-                    ? ""
-                    : ` · 上次只练 ${row.runSeg.from === row.runSeg.to ? `第 ${row.runSeg.from} 小节` : `第 ${row.runSeg.from}–${row.runSeg.to} 小节`}`}
+                  {row.runSeg === undefined ? null : (
+                    <>
+                      {" · "}
+                      <button
+                        type="button"
+                        className="song-row-seg"
+                        title="点一下：按这一段圈回去，再走一遍"
+                        onClick={() => {
+                          const seg = row.runSeg;
+                          if (seg === undefined) return;
+                          goTo("songs", undefined, {
+                            run: row.song.id,
+                            from: String(seg.from),
+                            to: String(seg.to),
+                          });
+                        }}
+                      >
+                        上次只练{" "}
+                        {row.runSeg.from === row.runSeg.to
+                          ? `第 ${row.runSeg.from} 小节`
+                          : `第 ${row.runSeg.from}–${row.runSeg.to} 小节`}
+                      </button>
+                    </>
+                  )}
                 </span>
               </li>
             ))}
