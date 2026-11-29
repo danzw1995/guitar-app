@@ -1372,7 +1372,9 @@ try {
   );
 
   // 11c) 深链接进来也能定位（练习页那条在别的阶段，得先切阶段）
-  ab(["open", `${URL}#practice/drill-s1-cycle`]);
+  // 带 `?r=` 强制整页重载：只换 hash 时浏览器不重新挂载，深链接要等下一次 hashchange
+  // 才生效——直接跳进来（新开一个地址）才是真实场景，这一条也不会偶发假失败。
+  ab(["open", `${URL}?r=${Date.now()}#practice/drill-s1-cycle`]);
   await sleep(1000);
   // 平滑滚动不一定在 1 秒内停稳（图还在加载时页面还会长高），轮询到稳定为止
   let deep = { found: false, inView: false };
@@ -7849,6 +7851,66 @@ try {
       JSON.stringify(v194Groups) + "」· 划掉后 " +
       String(v194Drop.rows) + " 行 / 段历史 " + String(v194Drop.history) + " / seg " + String(v194Drop.seg) + " / 提示「" + v194Drop.toast + "」· 撤销后 " +
       String(v194Undo.rows) + " 行 / " + String(v194Undo.history) + " 段 / seg " + String(v194Undo.seg) + "）",
+  );
+
+  // 18ak) v0.195.0：划掉的段在曲目页也不推荐；分组写「这周练了多久」；这段逐次速度画成折线
+  js(
+    "(() => {" +
+      "sessionStorage.setItem('chk43.rhythm', localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk43.settings', localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "const day = (offset) => { const d = new Date(Date.now() - offset * 86400000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify({" +
+        "'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: day(0), title: '小星星 · 整首连弹', wholeRuns: 2, wholeHistory: [{ date: '2026-11-28', bpm: 92 }], steadyHistory: [{ date: '2026-11-16', bpm: 76, stdevMs: 14, fromBar: 2, toBar: 3 }, { date: '2026-11-20', bpm: 84, stdevMs: 12, fromBar: 2, toBar: 3 }, { date: '2026-11-28', bpm: 92, stdevMs: 9, fromBar: 2, toBar: 3 }], days: [{ date: day(2), minutes: 5 }, { date: day(0), minutes: 4 }], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25', times: 1 }, { from: 2, to: 3, at: '2026-11-28', times: 4 }], history: [] }" +
+      "}));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "settings.songJudgeOnly = false;" +
+      "delete settings.songFilter; delete settings.songSortWhole;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1500);
+  const v195Week = JSON.parse(
+    plain(
+      js("(() => { const group = document.querySelector('.song-seg-group'); const curve = document.querySelector('.song-seg-curve'); return JSON.stringify({ title: group?.querySelector('.song-seg-song')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', curves: document.querySelectorAll('.song-seg-curve').length, path: curve?.querySelector('path')?.getAttribute('d')?.slice(0, 1) ?? '', label: curve?.getAttribute('aria-label') ?? '' }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-group .song-seg-drop')?.click(); return 'ok'; })()");
+  await sleep(700);
+  const v195Mute = JSON.parse(
+    plain(
+      js("(() => { const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}'); const rec = raw['song-star-run'] ?? {}; return JSON.stringify({ rows: document.querySelectorAll('.song-seg-item').length, mute: (rec.muteSegs ?? []).map((item) => item.from + '-' + item.to).join(','), history: (rec.segHistory ?? []).length }); })()"),
+    ),
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1400);
+  const v195Card = JSON.parse(
+    plain(
+      js("(() => { const card = document.getElementById('song-song-star'); const seg = card?.querySelector('.song-seg'); return JSON.stringify({ text: seg?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', has23: (seg?.textContent ?? '').includes('2–3') }); })()"),
+    ),
+  );
+  js(
+    "(() => {" +
+      "localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk43.rhythm') ?? '{}');" +
+      "localStorage.setItem('guitar.settings.v1', sessionStorage.getItem('chk43.settings') ?? '{}');" +
+      "return 'ok';" +
+    "})()",
+  );
+  log(
+    v195Week.title.includes("这周 9 分钟 / 2 天") &&
+      v195Week.curves === 1 &&
+      v195Week.path === "M" &&
+      v195Week.label.includes("76 BPM") &&
+      v195Week.label.includes("92 BPM") &&
+      v195Mute.rows === 1 &&
+      v195Mute.mute === "2-3" &&
+      v195Mute.history === 1 &&
+      v195Card.text.includes("第 1–2 小节") &&
+      v195Card.has23 === false,
+    "统计页：「最常练的小段」写这周练了多久、每段画出逐次速度；划掉的段曲目页卡片也不再推荐（分组「" +
+      v195Week.title + "」· 折线 " + String(v195Week.curves) + " 条 " + v195Week.path + " · 划掉后 " +
+      String(v195Mute.rows) + " 行 / 划掉记 " + v195Mute.mute + " / 卡上「" + v195Card.text + "」）",
   );
 
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);

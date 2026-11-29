@@ -12,6 +12,8 @@ import {
   practiceStats,
   PROGRESSIONS,
   segmentPaceOf,
+  segmentSeriesOf,
+  minutesInDays,
   SONGS,
   sparklineOf,
   stageOf,
@@ -29,7 +31,7 @@ import {
 } from "@guitar/core";
 import { LEVELS, LEVEL_IDS, MAX_TOTAL_STARS } from "../lib/levels";
 import { loadChords, loadDaily, loadEar, loadGoals, loadPauses, loadPractice, loadProgress, loadRhythm, loadSettings, loadSkips, removePause, saveGoals, savePauses, saveSettings, skipsOf, type DailyMap, type SegPoint } from "../lib/storage";
-import { dropSegment, restoreSegment, type DroppedSegment } from "../lib/segments";
+import { dropSegment, restoreSegment, visibleSegHistory, type DroppedSegment } from "../lib/segments";
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
@@ -396,8 +398,10 @@ export default function Stats() {
       wholeHistory: run?.wholeHistory ?? [],
       runSteady: run?.steadyHistory ?? [],
       runSeg: run?.seg,
-      /** 圈着练过的每一段（v0.192.0），带练过几次（v0.193.0）。 */
-      segHistory: run?.segHistory ?? [],
+      /** 圈着练过的每一段（v0.192.0），带练过几次（v0.193.0）。划掉过的不进列表（v0.195.0）。 */
+      segHistory: visibleSegHistory(run),
+      /** 这一首每天练了多久（v0.195.0）：分组小标题算「这周练了多少分钟」。 */
+      days: run?.days ?? [],
       best,
       sessions,
       lastAt,
@@ -430,15 +434,24 @@ export default function Stats() {
    * 最常圈着练的几段（v0.193.0）：按次数排，一样多取更近的。
    * v0.194.0：按曲目分组——六首混在一起，看不出「哪一首的哪一段」最该练；
    * 每组最多三段、最多五首，免得这一块比整页还长。
+   * v0.195.0：每组写「这周练了多久」，每段给一条逐次速度的小折线。
    */
+  const weekStart = addDays(today, -6);
   const songSegGroups = songRows
     .map((row) => {
       const rows = [...row.segHistory]
         .sort((a, b) => (b.times ?? 1) - (a.times ?? 1) || b.at.localeCompare(a.at))
         .slice(0, 3)
-        .map((seg) => ({ seg, pace: segmentPaceOf(row.runSteady, seg.from, seg.to) }));
+        .map((seg) => ({
+          seg,
+          pace: segmentPaceOf(row.runSteady, seg.from, seg.to),
+          // 这一段逐次的速度（v0.195.0）：两个点以上才画得出折线
+          series: segmentSeriesOf(row.runSteady, seg.from, seg.to),
+        }));
       const total = row.segHistory.reduce((sum, seg) => sum + (seg.times ?? 1), 0);
-      return { song: row.song, rows, total };
+      // 这一首最近七天练了多久（v0.195.0）：只在练过的日子上累加
+      const week = minutesInDays(row.days, weekStart, today);
+      return { song: row.song, rows, total, week };
     })
     .filter((group) => group.rows.length > 0)
     .sort((a, b) => b.total - a.total || b.rows[0].seg.at.localeCompare(a.rows[0].seg.at))
@@ -1907,7 +1920,12 @@ export default function Stats() {
                   <section className="song-seg-group" key={group.song.id}>
                     <h4 className="song-seg-song">
                       {group.song.title}
-                      <span className="muted"> · 圈着练过 {group.total} 次</span>
+                      <span className="muted">
+                        {" · "}圈着练过 {group.total} 次
+                        {group.week.minutes > 0
+                          ? ` · 这周 ${group.week.minutes} 分钟 / ${group.week.days} 天`
+                          : ""}
+                      </span>
                     </h4>
                     <ul className="song-seg-list">
                       {group.rows.map((item) => {
@@ -1916,6 +1934,20 @@ export default function Stats() {
                             ? item.seg.from
                             : `${item.seg.from}–${item.seg.to}`;
                         const pace = item.pace;
+                        const series = item.series;
+                        // 两个点以上才画折线（v0.195.0）：一个点看不出走势
+                        const spark =
+                          series.length >= 2
+                            ? sparklineOf(
+                                series.map((point) => point.bpm),
+                                64,
+                                18,
+                                2,
+                              )
+                            : null;
+                        const lastDot = spark === null ? null : spark.dots[spark.dots.length - 1];
+                        const firstRun = series[0];
+                        const lastRun = series[series.length - 1];
                         return (
                           <li
                             className="song-seg-item"
@@ -1948,6 +1980,17 @@ export default function Stats() {
                                         ? `（比上次慢 ${Math.abs(pace.delta)}）`
                                         : "（跟上次一样快）"}
                                 </span>
+                              )}
+                              {spark !== null && lastDot !== null && firstRun !== undefined && (
+                                <svg
+                                  className="song-seg-curve"
+                                  viewBox="0 0 64 18"
+                                  role="img"
+                                  aria-label={`${group.song.title} 第 ${range} 小节：${firstRun.date.slice(5)} 的 ${firstRun.bpm} BPM，到 ${lastRun.date.slice(5)} 的 ${lastRun.bpm} BPM，练过 ${series.length} 次`}
+                                >
+                                  <path d={spark.d} />
+                                  <circle cx={lastDot.x} cy={lastDot.y} r={1.8} />
+                                </svg>
                               )}
                             </button>
                             <button

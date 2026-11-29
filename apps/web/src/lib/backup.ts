@@ -231,6 +231,43 @@ function mergeSegHistory(current: unknown, incoming: unknown): Dict[] {
     .slice(-8);
 }
 
+/**
+ * 划掉、不再推荐的段（v0.195.0）：两边合起来取并集。
+ *
+ * 「不想再看见」是用户意图，任一边划掉都算数；同一段只留一条，最多 8 段。
+ */
+function mergeMuteSegs(current: unknown, incoming: unknown): Dict[] {
+  const kept = new Map<string, Dict>();
+  for (const raw of [...(Array.isArray(current) ? current : []), ...(Array.isArray(incoming) ? incoming : [])]) {
+    if (!isDict(raw)) continue;
+    const from = num(raw.from);
+    const to = num(raw.to);
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > 99) continue;
+    kept.set(`${from}-${to}`, { from, to });
+  }
+  return [...kept.values()].slice(-8);
+}
+
+/**
+ * 每天练了多久（v0.195.0）：同一天把两边的分钟数加起来。
+ *
+ * 两台设备各练了一会儿，合起来才是那天真实练了多久；上限 999、最多留 60 天。
+ */
+function mergeDays(current: unknown, incoming: unknown): Dict[] {
+  const kept = new Map<string, number>();
+  for (const raw of [...(Array.isArray(current) ? current : []), ...(Array.isArray(incoming) ? incoming : [])]) {
+    if (!isDict(raw)) continue;
+    const date = typeof raw.date === "string" ? raw.date : "";
+    const minutes = num(raw.minutes);
+    if (!date || !Number.isFinite(minutes) || minutes <= 0) continue;
+    kept.set(date, (kept.get(date) ?? 0) + minutes);
+  }
+  return [...kept.entries()]
+    .map(([date, minutes]) => ({ date, minutes: Math.round(Math.min(999, minutes)) }))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .slice(-60);
+}
+
 function mergeRhythm(current: unknown, incoming: unknown): Dict {
   const merged: Dict = { ...(isDict(current) ? current : {}) };
   if (!isDict(incoming)) return merged;
@@ -255,6 +292,8 @@ function mergeRhythm(current: unknown, incoming: unknown): Dict {
       history: mergePoints(mine.history, value.history, "bpm", Math.max, 60),
       steadyHistory: mergePoints(mine.steadyHistory, value.steadyHistory, "stdevMs", Math.min, 24),
       segHistory: mergeSegHistory(mine.segHistory, value.segHistory),
+      muteSegs: mergeMuteSegs(mine.muteSegs, value.muteSegs),
+      days: mergeDays(mine.days, value.days),
       ...(stdevs.length ? { steadyStdev: Math.min(...stdevs) } : {}),
     };
   }

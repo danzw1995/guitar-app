@@ -277,6 +277,19 @@ export interface RhythmRecord {
    */
   segHistory?: SegPoint[];
   /**
+   * 划掉、不再推荐的段（v0.195.0）：统计页点 × 之后记在这儿。
+   *
+   * 只从 `segHistory` 里删的话，下次再圈着练一遍它就又冒出来；这里单独记「不想再看见」，
+   * 曲目页卡片和统计页都按它过滤——真去练这一段时（`rememberSegment`）再解除。
+   */
+  muteSegs?: MuteSeg[];
+  /**
+   * 每天练了多久（v0.195.0）：`{ date, minutes }`，同一天累加，最多 60 天。
+   *
+   * `minutes` 只有总和，看不出「这首这周练了多久」；曲目页和统计页按周加起来。
+   */
+  days?: DayMinutesPoint[];
+  /**
    * 从头到尾一遍没停地走完过几次（v0.180.0）。
    *
    * 跟 `bestBpm` 分开记：速度只说明「弹到过多快」，这一条才说明「整首走通过了」——
@@ -304,6 +317,18 @@ export interface SegPoint {
   at: string;
   /** 这一段一共圈着练过几次；老数据没有就按 1 算（v0.193.0） */
   times?: number;
+}
+
+/** 划掉、不再推荐的一段（v0.195.0）：只有区间，不带日期与次数。 */
+export interface MuteSeg {
+  from: number;
+  to: number;
+}
+
+/** 某一天在这个条目上练了多少分钟（v0.195.0）。 */
+export interface DayMinutesPoint {
+  date: string;
+  minutes: number;
 }
 
 /** 某一遍「稳不稳」：哪天、什么速度、标准差多少（毫秒）。 */
@@ -495,6 +520,37 @@ function parseSegHistory(value: unknown): SegPoint[] {
     .slice(-8);
 }
 
+/** 划掉、不再推荐的段（v0.195.0）：只收合法区间，同一段只留一条，最多 8 段。 */
+function parseMuteSegs(value: unknown): MuteSeg[] {
+  if (!Array.isArray(value)) return [];
+  const kept = new Map<string, MuteSeg>();
+  for (const raw of value) {
+    const seg = parseSeg(raw);
+    if (seg === null) continue;
+    kept.set(`${seg.from}-${seg.to}`, seg);
+  }
+  return [...kept.values()].slice(-8);
+}
+
+/** 每天练了多久（v0.195.0）：同一天相加，最多留 60 天。 */
+function parseDays(value: unknown): DayMinutesPoint[] {
+  if (!Array.isArray(value)) return [];
+  const kept = new Map<string, number>();
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const item = raw as Record<string, unknown>;
+    const date = typeof item.date === "string" ? item.date : "";
+    if (!isValidDateKey(date)) continue;
+    const minutes = Number(item.minutes);
+    if (!Number.isFinite(minutes) || minutes <= 0) continue;
+    kept.set(date, (kept.get(date) ?? 0) + minutes);
+  }
+  return [...kept.entries()]
+    .map(([date, minutes]) => ({ date, minutes: Math.round(Math.min(999, minutes)) }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-60);
+}
+
 function parseRecords(raw: unknown): RhythmRecords {  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
 
   const records: RhythmRecords = {};
@@ -505,6 +561,8 @@ function parseRecords(raw: unknown): RhythmRecords {  if (!raw || typeof raw !==
     const spots = parseSpots(item.spots);
     const seg = parseSeg(item.seg);
     const segHistory = parseSegHistory(item.segHistory);
+    const muteSegs = parseMuteSegs(item.muteSegs);
+    const days = parseDays(item.days);
     const steadyHistory = parseSteadyHistory(item.steadyHistory);
     const steadyStdevRaw = Number(item.steadyStdev);
     const steadyStdev =
@@ -537,6 +595,8 @@ function parseRecords(raw: unknown): RhythmRecords {  if (!raw || typeof raw !==
       ...(spots.length ? { spots } : {}),
       ...(seg ? { seg } : {}),
       ...(segHistory.length ? { segHistory } : {}),
+      ...(muteSegs.length ? { muteSegs } : {}),
+      ...(days.length ? { days } : {}),
       ...(steadyStdev !== null ? { steadyStdev } : {}),
       ...(steadyHistory.length ? { steadyHistory } : {}),
       ...(wholeRuns > 0 ? { wholeRuns } : {}),

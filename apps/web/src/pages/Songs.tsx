@@ -23,9 +23,11 @@ import {
   saveRhythm,
   saveSettings,
   type RhythmRecords,
+  type RhythmRecord,
   type SegPoint,
 } from "../lib/storage";
 import { pushRound } from "../lib/rounds";
+import { isMutedSeg, visibleSegHistory } from "../lib/segments";
 import { pushSteadyPoint } from "../lib/steady";
 import { parseHash } from "../lib/nav";
 import { JUDGE_LEVEL_LABEL, judgeLevelOf, setJudgeLevel, type JudgeLevel } from "../lib/judge-levels";
@@ -132,7 +134,28 @@ export default function Songs() {
                 ? { text: "还差旋律", tone: "half" as const }
                 : { text: "还没练过", tone: "none" as const };
         const runRecord = records[`${song.id}-run`];
-        return { song, melodyId, strumId, melodyBest, strumBest, tone, badge, wholeRuns: runRecord?.wholeRuns ?? 0, wholeHistory: runRecord?.wholeHistory ?? [], runJudged: (runRecord?.steadyHistory?.length ?? 0) > 0, seg: runRecord?.seg, segHistory: runRecord?.segHistory ?? [], lastAt: [records[melodyId]?.lastAt ?? "", records[strumId]?.lastAt ?? "", runRecord?.lastAt ?? ""].sort().slice(-1)[0] ?? "" };
+        return {
+          song,
+          melodyId,
+          strumId,
+          melodyBest,
+          strumBest,
+          tone,
+          badge,
+          wholeRuns: runRecord?.wholeRuns ?? 0,
+          wholeHistory: runRecord?.wholeHistory ?? [],
+          runJudged: (runRecord?.steadyHistory?.length ?? 0) > 0,
+          // 划掉过的段（v0.195.0）两页口径一致：卡片也不推荐它
+          seg:
+            runRecord?.seg && !isMutedSeg(runRecord, runRecord.seg.from, runRecord.seg.to)
+              ? runRecord.seg
+              : undefined,
+          segHistory: visibleSegHistory(runRecord),
+          lastAt:
+            [records[melodyId]?.lastAt ?? "", records[strumId]?.lastAt ?? "", runRecord?.lastAt ?? ""]
+              .sort()
+              .slice(-1)[0] ?? "",
+        };
       }),
     [records],
   );
@@ -269,7 +292,14 @@ export default function Songs() {
       index >= 0 ? Math.min(999, (kept[index].times ?? 1) + 1) : 1;
     const rest = kept.filter((_, position) => position !== index);
     const segHistory = [...rest, { ...seg, at: today, times }].slice(-8);
-    const next: RhythmRecords = { ...records, [target.id]: { ...previous, seg, segHistory } };
+    // 真去练这一段了：把「划掉」解除（v0.195.0）——练了就是还想练
+    const muteSegs = (previous.muteSegs ?? []).filter(
+      (item) => item.from !== seg.from || item.to !== seg.to,
+    );
+    const nextRecord: RhythmRecord = { ...previous, seg, segHistory };
+    if (muteSegs.length) nextRecord.muteSegs = muteSegs;
+    else delete nextRecord.muteSegs;
+    const next: RhythmRecords = { ...records, [target.id]: nextRecord };
     setRecords(next);
     saveRhythm(next);
   }
@@ -286,6 +316,14 @@ export default function Songs() {
         .sort((a, b) => a.date.localeCompare(b.date))
         .slice(-24);
     })();
+    // 每天练了多久（v0.195.0）：同一首歌这周练了多少分钟靠它算
+    const todayMinutes = (previous?.days ?? []).find((point) => point.date === today)?.minutes ?? 0;
+    const days = [
+      ...(previous?.days ?? []).filter((point) => point.date !== today),
+      { date: today, minutes: Math.min(999, todayMinutes + result.minutes) },
+    ]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-60);
     const next: RhythmRecords = {
       ...records,
       [target.id]: {
@@ -295,6 +333,7 @@ export default function Songs() {
         lastAt: today,
         title: target.name,
         history: pushBpmPoint(previous?.history, today, result.bpm),
+        days,
         ...(wholeRuns > 0 ? { wholeRuns } : {}),
         ...(wholeHistory.length ? { wholeHistory } : {}),
       },

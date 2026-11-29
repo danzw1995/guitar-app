@@ -190,6 +190,8 @@ import {
   noteJudge,
   sparklineOf,
   segmentPaceOf,
+  segmentSeriesOf,
+  minutesInDays,
   regressedIds,
   lastPracticed,
   dueDaysOf,
@@ -4090,6 +4092,59 @@ test("圈着练的段：最近一次多快、比上一次快了多少 (v0.194.0)
   assert.equal(segmentPaceOf(dirty, 1, 2)?.bpm, 70);
   assert.equal(segmentPaceOf(dirty, 1, 2)?.delta, 4);
 });
+
+test("圈着练的段：逐次的速度能画成折线，同一天只留最后一条 (v0.195.0)", () => {
+  const points = [
+    { date: "2026-11-16", bpm: 72, fromBar: 2, toBar: 3 },
+    { date: "2026-11-10", bpm: 60, fromBar: 2, toBar: 3 },
+    { date: "2026-11-16", bpm: 76, fromBar: 2, toBar: 3 },
+    { date: "2026-11-20", bpm: 84.4, fromBar: 2, toBar: 3 },
+    { date: "2026-11-22", bpm: 96 },
+    { date: "2026-11-23", bpm: 100, fromBar: 4, toBar: 5 },
+  ];
+  const series = segmentSeriesOf(points, 2, 3);
+  assert.deepEqual(
+    series.map((item) => `${item.date}:${item.bpm}`),
+    ["2026-11-10:60", "2026-11-16:76", "2026-11-20:84"],
+    "按日期排好、同一天只留最后一条、BPM 取整；不带区间的和别的区间的不进来",
+  );
+  assert.equal(segmentSeriesOf(points, 6, 7).length, 0, "没练过的区间是空的");
+  assert.equal(segmentSeriesOf(undefined, 2, 3).length, 0, "没有记录也是空的");
+  assert.deepEqual(
+    segmentSeriesOf([{ date: "2026-11-10", bpm: 0, fromBar: 1, toBar: 2 }], 1, 2),
+    [],
+    "BPM 不是正数的点跳过",
+  );
+});
+
+test("每天练多久：只算区间里的日子，同一天两条也照加、但只算一天 (v0.195.0)", () => {
+  const days = [
+    { date: "2026-11-18", minutes: 4 },
+    { date: "2026-11-20", minutes: 6 },
+    { date: "2026-11-20", minutes: 3 },
+    { date: "2026-11-26", minutes: 9 },
+    { date: "2026-11-27", minutes: 5 },
+  ];
+  const week = minutesInDays(days, "2026-11-20", "2026-11-26");
+  assert.equal(week.minutes, 18, "6 + 3 + 9");
+  assert.equal(week.days, 2, "20 号和 26 号各算一天");
+  assert.deepEqual(minutesInDays(days, "2026-12-01", "2026-12-07"), { minutes: 0, days: 0 });
+  assert.deepEqual(minutesInDays(undefined, "2026-11-20", "2026-11-26"), { minutes: 0, days: 0 });
+  assert.deepEqual(
+    minutesInDays(
+      [
+        { date: "", minutes: 9 },
+        { date: "2026-11-21", minutes: 0 },
+        { date: "2026-11-21", minutes: 2.4 },
+      ],
+      "2026-11-20",
+      "2026-11-26",
+    ),
+    { minutes: 2, days: 1 },
+    "坏日期、0 分钟跳过；分钟数四舍五入",
+  );
+});
+
 
 test("整首连弹：前四小节取旋律、后四小节取扫弦，接成一条八小节的谱 (v0.179.0)", () => {
   for (const song of SONGS) {

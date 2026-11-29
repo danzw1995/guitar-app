@@ -2000,6 +2000,23 @@ expect(
   })(),
 );
 
+expect(
+  "「这段的逐次速度」是一条细折线：贴在行尾、强调色、不撑高行 (v0.195.0)",
+  (() => {
+    const curve = anyDecls(".song-seg-curve");
+    const path = anyDecls(".song-seg-curve path");
+    const dot = anyDecls(".song-seg-curve circle");
+    return (
+      Number.parseInt(curve.get("width") || "0", 10) >= 48 &&
+      Number.parseInt(curve.get("height") || "0", 10) <= 24 &&
+      (curve.get("margin-left") || "") === "auto" &&
+      (path.get("fill") || "") === "none" &&
+      (path.get("stroke") || "") === "var(--accent)" &&
+      (dot.get("fill") || "") === "var(--accent)"
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

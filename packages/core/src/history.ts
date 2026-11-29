@@ -74,15 +74,21 @@ export interface SegmentPace {
   delta: number | null;
 }
 
+/** 圈着练的那一段，逐次的速度（v0.195.0）：横轴是练过的日子。 */
+export interface SegmentRun {
+  date: string;
+  bpm: number;
+}
+
 /**
- * 某个小节区间（`fromBar`/`toBar`）的速度对比（v0.194.0）。
+ * 某个小节区间（`fromBar`/`toBar`）逐次的速度（v0.195.0）。
  *
- * 只认带区间的那几次判稳记录：整首从头走一遍不记区间，跟「只练第 2–3 小节」
- * 不是一回事。同一天练了两次就取最后一条（排序稳定，后写的在后）。
+ * 和 `segmentPaceOf` 用同一套筛选：只认带区间的那几次判稳记录。同一天练了几次
+ * 只留最后一条——折线的横轴是「练过的日子」，同一天堆两个点看不出变化。
  */
-export function segmentPaceOf<
+export function segmentSeriesOf<
   Point extends { date: string; bpm: number; fromBar?: number; toBar?: number },
->(points: Point[] | undefined, from: number, to: number): SegmentPace | null {
+>(points: Point[] | undefined, from: number, to: number): SegmentRun[] {
   const list = (points ?? []).filter(
     (point) =>
       point.fromBar === from &&
@@ -92,17 +98,64 @@ export function segmentPaceOf<
       Number.isFinite(point.bpm) &&
       point.bpm > 0,
   );
-  if (list.length === 0) return null;
+  list.sort((a, b) => a.date.localeCompare(b.date));
+  const byDate = new Map<string, number>();
+  // 后写的覆盖先写的：同一天练了两次，看最后一次
+  for (const point of list) byDate.set(point.date, point.bpm);
+  return [...byDate.entries()].map(([date, bpm]) => ({ date, bpm: Math.round(bpm) }));
+}
 
-  const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
-  const last = sorted[sorted.length - 1];
-  const before = sorted.length > 1 ? sorted[sorted.length - 2] : null;
+/**
+ * 某个小节区间（`fromBar`/`toBar`）的速度对比（v0.194.0）。
+ *
+ * 只认带区间的那几次判稳记录：整首从头走一遍不记区间，跟「只练第 2–3 小节」
+ * 不是一回事。同一天练了两次就取最后一条（v0.195.0 起和 `segmentSeriesOf` 同一套口径）。
+ */
+export function segmentPaceOf<
+  Point extends { date: string; bpm: number; fromBar?: number; toBar?: number },
+>(points: Point[] | undefined, from: number, to: number): SegmentPace | null {
+  const series = segmentSeriesOf(points, from, to);
+  if (series.length === 0) return null;
+
+  const last = series[series.length - 1];
+  const before = series.length > 1 ? series[series.length - 2] : null;
   return {
-    bpm: Math.round(last.bpm),
+    bpm: last.bpm,
     date: last.date,
     delta: before === null ? null : Math.round(last.bpm - before.bpm),
   };
 }
+
+/** 某个条目在几天里练了多少分钟（v0.195.0）。 */
+export interface DayMinutes {
+  minutes: number;
+  days: number;
+}
+
+/**
+ * 「这段时间里一共练了多久」（v0.195.0）。
+ *
+ * `days` 是记录上的 `{ date, minutes }` 列表（每次练完把这一次的分钟数记在那天），
+ * 只算闭区间内的日子；同一天有两条也照加，但只算一天。
+ */
+export function minutesInDays<Point extends { date: string; minutes: number }>(
+  points: Point[] | undefined,
+  from: string,
+  to: string,
+): DayMinutes {
+  let minutes = 0;
+  const days = new Set<string>();
+  for (const point of points ?? []) {
+    const date = typeof point.date === "string" ? point.date : "";
+    if (date < from || date > to) continue;
+    const value = Number(point.minutes);
+    if (!Number.isFinite(value) || value <= 0) continue;
+    minutes += value;
+    days.add(date);
+  }
+  return { minutes: Math.round(minutes), days: days.size };
+}
+
 
 export interface Spark {
   /** 折线的 SVG `d`。 */

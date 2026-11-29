@@ -464,6 +464,58 @@ test("合并圈着练的段：from 大于 to、缺日期、越界的都不进（
   assert.deepEqual(merged[0], { from: 2, to: 3, at: "2026-11-20", times: 1 });
 });
 
+test("合并「划掉的段」与「每天练多久」：划掉的取并集、分钟同一天相加（v0.195.0）", () => {
+  const mine = {
+    "s0-crawl": {
+      bestBpm: 76,
+      sessions: 2,
+      minutes: 5,
+      lastAt: "2026-11-20",
+      muteSegs: [{ from: 1, to: 2 }],
+      days: [
+        { date: "2026-11-20", minutes: 3 },
+        { date: "2026-11-19", minutes: 2 },
+      ],
+    },
+  };
+  const theirs = {
+    "s0-crawl": {
+      bestBpm: 80,
+      sessions: 3,
+      minutes: 9,
+      lastAt: "2026-11-21",
+      muteSegs: [{ from: 4, to: 6 }, { from: 1, to: 2 }, { from: 0, to: 0 }, { from: 3, to: 2 }],
+      days: [
+        { date: "2026-11-20", minutes: 4 },
+        { date: "2026-11-21", minutes: 6 },
+        { date: "", minutes: 5 },
+        { date: "2026-11-22", minutes: 0 },
+      ],
+    },
+  };
+  const record = mergeBackup({ ...empty(), data: { "guitar.rhythm.v1": mine } }, {
+    ...empty(),
+    data: { "guitar.rhythm.v1": theirs },
+  }).next.data["guitar.rhythm.v1"]["s0-crawl"];
+  assert.deepEqual(
+    record.muteSegs,
+    [
+      { from: 1, to: 2 },
+      { from: 4, to: 6 },
+    ],
+    "两边划掉的段都算数，同一段只留一条，坏区间丢掉",
+  );
+  assert.deepEqual(
+    record.days,
+    [
+      { date: "2026-11-19", minutes: 2 },
+      { date: "2026-11-20", minutes: 7 },
+      { date: "2026-11-21", minutes: 6 },
+    ],
+    "同一天把两边的分钟数加起来、按日期排好；空日期和 0 分钟不进",
+  );
+});
+
 test("合并稳度曲线：同一天取更稳的那个，连它「只弹 2–3 小节」的区间一起带过来", () => {
   const merged = mergeBackup(
     {

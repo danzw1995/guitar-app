@@ -7478,6 +7478,27 @@ button.steady-best-tag:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* 这一段逐次的速度（v0.195.0）：贴在行尾，一眼看出有没有往上走 */
+.song-seg-curve {
+  width: 64px;
+  height: 18px;
+  margin-left: auto;
+  overflow: visible;
+}
+
+.song-seg-curve path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+.song-seg-curve circle {
+  fill: var(--accent);
+}
+
 .song-seg-drop {
   position: absolute;
   top: 2px;

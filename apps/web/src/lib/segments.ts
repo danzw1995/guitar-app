@@ -4,10 +4,14 @@
  * 段历史只留最近 8 段，练得少的那几段会被自然淘汰——但一段练过一次就不想再看见时，
  * 等淘汰太慢。这里给统计页一个出口：划掉之后不再进列表、也不再当「常练」那段显示。
  *
- * 撤销要能整条还原（包括 `seg` 是否被一起清掉），所以直接存/取整条记录。
+ * v0.195.0 起划掉会记进 `muteSegs`：只从历史里删的话，下次再圈着练一遍它就又冒出来；
+ * 记一笔「不想再看见」，曲目页卡片和统计页都按它过滤。真去练这一段时（`rememberSegment`）
+ * 会解除——练了就是还想练。
+ *
+ * 撤销要能整条还原（包括 `seg` 与 `muteSegs`），所以直接存/取整条记录。
  */
 
-import { loadRhythm, saveRhythm, type RhythmRecord } from "./storage";
+import { loadRhythm, saveRhythm, type RhythmRecord, type SegPoint } from "./storage";
 
 export interface DroppedSegment {
   /** 记录键（整首连弹那条是 `${song.id}-run`）。 */
@@ -18,6 +22,16 @@ export interface DroppedSegment {
   to: number;
   /** 划掉之前那条记录，撤销时原样放回去。 */
   record: RhythmRecord;
+}
+
+/** 这一段是不是被划掉过（v0.195.0）。 */
+export function isMutedSeg(record: RhythmRecord | undefined, from: number, to: number): boolean {
+  return (record?.muteSegs ?? []).some((item) => item.from === from && item.to === to);
+}
+
+/** 去掉划掉的段之后的段历史（v0.195.0）：卡片挑「常练」那段时用。 */
+export function visibleSegHistory(record: RhythmRecord | undefined): SegPoint[] {
+  return (record?.segHistory ?? []).filter((item) => !isMutedSeg(record, item.from, item.to));
 }
 
 /**
@@ -40,7 +54,14 @@ export function dropSegment(
   const isCurrent = record.seg !== undefined && record.seg.from === from && record.seg.to === to;
   if (!exists && !isCurrent) return null;
 
-  const next: RhythmRecord = { ...record, segHistory: segHistory.filter((item) => item.from !== from || item.to !== to) };
+  const muteSegs = [...(record.muteSegs ?? [])];
+  if (!muteSegs.some((item) => item.from === from && item.to === to)) muteSegs.push({ from, to });
+
+  const next: RhythmRecord = {
+    ...record,
+    segHistory: segHistory.filter((item) => item.from !== from || item.to !== to),
+    muteSegs: muteSegs.slice(-8),
+  };
   if (isCurrent) delete next.seg;
   saveRhythm({ ...records, [songId]: next });
   return { songId, title, from, to, record };
