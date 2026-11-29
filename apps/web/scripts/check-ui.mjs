@@ -7222,6 +7222,100 @@ try {
     "(() => { const raw = JSON.parse(sessionStorage.getItem('chk32.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok'; })()",
   );
 
+  // 18ac) v0.188.0：点「判过稳」那格只看量过的几次；图例只在走过整首时出现；长按最稳圈看那天的判稳细节
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk33.rhythm', JSON.stringify(raw));" +
+      "delete raw['song-star-run']; delete raw['song-tiger-run'];" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const legendHidden = plain(
+    js("(() => String(document.querySelectorAll('.song-legend').length))()"),
+  );
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "raw['song-star-run'] = { bestBpm: 92, sessions: 3, minutes: 9, lastAt: '2026-11-28', title: '小星星 · 整首连弹', wholeRuns: 2, wholeHistory: [{ date: '2026-11-20', bpm: 80 }, { date: '2026-11-24', bpm: 86 }, { date: '2026-11-28', bpm: 92 }], steadyHistory: [{ date: '2026-11-24', bpm: 86, stdevMs: 14.2 }, { date: '2026-11-28', bpm: 92, stdevMs: 9.5 }], history: [] };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "localStorage.setItem('chk33.steadyBackup', localStorage.getItem('guitar.steady.v1') ?? '');" +
+      "const steady = [{ id: 'v188-steady', date: '2026-11-28', bpm: 92, bars: 8, stdevMs: 9.5, meanAbsMs: 8.2, driftMsPerBeat: -0.2, hits: 32, tolerance: 0.42, medianOffsetMs: -2, offsets: [] }];" +
+      "localStorage.setItem('guitar.steady.v1', JSON.stringify(steady));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const legendShown = plain(
+    js("(() => String(document.querySelectorAll('.song-legend').length))()"),
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1300);
+  js("(() => { document.querySelector('.whole-row .whole-name')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const rowsBefore = plain(
+    js("(() => String(document.querySelectorAll('[data-whole-runs] li:not(.whole-runs-note)').length))()"),
+  );
+  js("(() => { document.querySelector('[data-whole-runs] .whole-judge')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const judgeFiltered = plain(
+    js("(() => ({ rows: String(document.querySelectorAll('[data-whole-runs] li:not(.whole-runs-note)').length), note: String(document.querySelectorAll('[data-whole-runs] .whole-runs-note').length), on: String(document.querySelectorAll('[data-whole-runs] .whole-judge.on').length) }))()"),
+  );
+  js("(() => { document.querySelector('[data-whole-runs] .whole-judge.on')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const restored = plain(
+    js("(() => ({ rows: String(document.querySelectorAll('[data-whole-runs] li:not(.whole-runs-note)').length), note: String(document.querySelectorAll('[data-whole-runs] .whole-runs-note').length) }))()"),
+  );
+  js(
+    "(() => {" +
+      "const hit = document.querySelector('.whole-best-hit');" +
+      "hit?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await sleep(600);
+  const bestNote = plain(
+    js("(() => String(document.querySelector('.whole-best-note')?.textContent ?? ''))()"),
+  );
+  js(
+    "(() => {" +
+      "document.querySelector('.whole-best-hit')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));" +
+      "return 'ok';" +
+    "})()",
+  );
+  let filterParsed = {};
+  let restoreParsed = {};
+  try {
+    filterParsed = JSON.parse(judgeFiltered);
+    restoreParsed = JSON.parse(restored);
+  } catch {
+    filterParsed = {};
+    restoreParsed = {};
+  }
+  log(
+    legendHidden === "0" &&
+      legendShown === "1" &&
+      rowsBefore === "3" &&
+      filterParsed.rows === "2" &&
+      filterParsed.note === "1" &&
+      Number(filterParsed.on) >= 1 &&
+      restoreParsed.rows === "3" &&
+      restoreParsed.note === "0" &&
+      bestNote.includes("最稳那一遍") &&
+      bestNote.includes("±"),
+    "统计页：点「判过稳」只看量过的几次、图例只在走过整首时出现、长按最稳圈看细节（图例 " +
+      legendHidden + "→" + legendShown + " · 明细 " + rowsBefore + "→" + filterParsed.rows + "→" + restoreParsed.rows + " · " + bestNote + "）",
+  );
+  js(
+    "(() => { const raw = JSON.parse(sessionStorage.getItem('chk33.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok'; })()",
+  );
+  js(
+    "(() => { const steady = sessionStorage.getItem('chk33.steadyBackup'); if (steady === null) return 'ok'; if (steady === '') localStorage.removeItem('guitar.steady.v1'); else localStorage.setItem('guitar.steady.v1', steady); return 'ok'; })()",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

@@ -1906,6 +1906,24 @@ expect(
   })(),
 );
 
+expect(
+  "「判过稳」那格点得动、点了有描边，长按说明和「只看量过的」那句都是小字 (v0.188.0)",
+  (() => {
+    const judge = anyDecls(".whole-judge");
+    const on = anyDecls(".whole-judge.on");
+    const note = anyDecls(".whole-runs-note");
+    const bestNote = anyDecls(".whole-best-note");
+    return (
+      (judge.get("cursor") || "") === "pointer" &&
+      (judge.get("border") || "") === "0" &&
+      (on.get("box-shadow") || "").includes("accent") &&
+      (note.get("font-size") || "") === "12px" &&
+      (bestNote.get("font-size") || "") === "12px" &&
+      (bestNote.get("color") || "").includes("accent")
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {
   console.log(`失败：${failures.join("、")}`);
   process.exit(1);

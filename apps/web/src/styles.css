@@ -7264,9 +7264,13 @@ button.steady-best-tag:hover {
 }
 .whole-judge {
   padding: 1px 7px;
+  border: 0;
   border-radius: 999px;
+  background: none;
+  font: inherit;
   font-size: 11px;
   white-space: nowrap;
+  cursor: pointer;
 }
 .whole-judge.yes {
   background: rgba(63, 185, 80, 0.16);
@@ -7275,6 +7279,27 @@ button.steady-best-tag:hover {
 .whole-judge.none {
   background: rgba(139, 148, 158, 0.12);
   color: var(--muted);
+}
+/* 点过之后「只看量过的几次」（v0.188.0） */
+.whole-judge.on {
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--text);
+}
+.whole-judge:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.whole-runs-note {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+.whole-best-note {
+  grid-column: 1 / -1;
+  margin: 2px 0 6px;
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .song-legend {
   display: flex;

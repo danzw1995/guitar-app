@@ -326,6 +326,11 @@ export default function Stats() {
   const [songSortRan, setSongSortRan] = useState(false);
   /** 点了哪一首的走通折线（v0.185.0）：展开那几次的日期、速度、稳度。 */
   const [wholePickId, setWholePickId] = useState<string | null>(null);
+  /** 点明细里「判过稳」那格，只看量过的几次（v0.188.0）。 */
+  const [wholeJudgeOnly, setWholeJudgeOnly] = useState<string | null>(null);
+  /** 长按最稳那枚圈，摊开那一天的判稳细节（v0.188.0）。 */
+  const [bestNote, setBestNote] = useState<{ songId: string; text: string } | null>(null);
+  const bestHoldRef = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
   const judgeLevels = useMemo(() => loadJudgeLevels(), [judgeBump]);
   /**
    * 点一下那颗小标签换一档（v0.180.0）：默认 → 宽松 → 标准 → 严格 → 默认。
@@ -1880,13 +1885,53 @@ export default function Stats() {
                               className="whole-best-hit"
                               role="button"
                               tabIndex={0}
-                              aria-label={`按最稳那一遍（${bestSteady.date} · ${bestSteady.bpm} BPM）再走一遍`}
-                              onClick={() =>
+                              aria-label={`按最稳那一遍（${bestSteady.date} · ${bestSteady.bpm} BPM）再走一遍；长按看那天的判稳细节`}
+                              onPointerDown={() => {
+                                if (bestHoldRef.current.timer !== null) {
+                                  window.clearTimeout(bestHoldRef.current.timer);
+                                }
+                                bestHoldRef.current.fired = false;
+                                bestHoldRef.current.timer = window.setTimeout(() => {
+                                  bestHoldRef.current.timer = null;
+                                  bestHoldRef.current.fired = true;
+                                  const run = steadyRuns.find(
+                                    (item) => item.date === bestSteady.date && item.bpm === bestSteady.bpm,
+                                  );
+                                  const parts = [
+                                    `最稳那一遍：${bestSteady.date.slice(5)} · ${bestSteady.bpm} BPM · ±${Math.round(bestSteady.stdevMs)} 毫秒`,
+                                    ...(run
+                                      ? [
+                                          `${run.bars} 小节`,
+                                          `漂移 ${run.driftMsPerBeat.toFixed(1)} 毫秒/拍`,
+                                          `${run.hits} 下`,
+                                        ]
+                                      : ["没有单独的稳不稳记录"]),
+                                  ];
+                                  setBestNote({ songId: row.song.id, text: parts.join(" · ") });
+                                }, 420);
+                              }}
+                              onPointerUp={() => {
+                                if (bestHoldRef.current.timer !== null) {
+                                  window.clearTimeout(bestHoldRef.current.timer);
+                                  bestHoldRef.current.timer = null;
+                                }
+                              }}
+                              onPointerLeave={() => {
+                                if (bestHoldRef.current.timer !== null) {
+                                  window.clearTimeout(bestHoldRef.current.timer);
+                                  bestHoldRef.current.timer = null;
+                                }
+                              }}
+                              onClick={() => {
+                                if (bestHoldRef.current.fired) {
+                                  bestHoldRef.current.fired = false;
+                                  return;
+                                }
                                 goTo("songs", undefined, {
                                   run: row.song.id,
                                   bpm: String(bestSteady.bpm),
-                                })
-                              }
+                                });
+                              }}
                               onKeyDown={(event) => {
                                 if (event.key === "Enter" || event.key === " ") {
                                   event.preventDefault();
@@ -1922,18 +1967,49 @@ export default function Stats() {
                             : ` · 最稳 ${bestSteady.date.slice(5)} ±${Math.round(bestSteady.stdevMs)}`}
                         </span>
                       </div>
+                      {bestNote?.songId === row.song.id && (
+                        <p className="whole-best-note" role="status">
+                          {bestNote.text}
+                        </p>
+                      )}
                       {open && (
                         <ul className="whole-runs" data-whole-runs={row.song.id}>
-                          {points.map((point) => {
+                          {wholeJudgeOnly === row.song.id && (
+                            <li className="whole-runs-note" role="status">
+                              只看判过稳的 {points.filter((point) => row.runSteady.some((item) => item.date === point.date)).length} 次，
+                              再点一次「判过稳」看全部。
+                            </li>
+                          )}
+                          {points
+                            .filter(
+                              (point) =>
+                                wholeJudgeOnly !== row.song.id ||
+                                row.runSteady.some((item) => item.date === point.date),
+                            )
+                            .map((point) => {
                             const steady = row.runSteady.find((item) => item.date === point.date)?.stdevMs;
                             return (
                               <li key={`${point.date}-${point.bpm}`}>
                                 <span>
                                   {point.date.slice(5)} · {point.bpm} BPM
                                 </span>
-                                <span className={`whole-judge${steady === undefined ? " none" : " yes"}`}>
+                                <button
+                                  type="button"
+                                  className={`whole-judge${steady === undefined ? " none" : " yes"}${
+                                    wholeJudgeOnly === row.song.id ? " on" : ""
+                                  }`}
+                                  aria-pressed={wholeJudgeOnly === row.song.id}
+                                  aria-label={
+                                    steady === undefined
+                                      ? `这一遍没判稳；点一下只看${row.song.title}判过稳的那几次`
+                                      : `这一遍判过稳；点一下只看${row.song.title}判过稳的那几次`
+                                  }
+                                  onClick={() =>
+                                    setWholeJudgeOnly((current) => (current === row.song.id ? null : row.song.id))
+                                  }
+                                >
                                   {steady === undefined ? "没判稳" : "判过稳"}
-                                </span>
+                                </button>
                                 <span className="muted">
                                   {steady === undefined ? "—" : `±${Math.round(steady)} 毫秒`}
                                 </span>
