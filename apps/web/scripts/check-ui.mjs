@@ -45,7 +45,7 @@ function sectionsOf(source) {
   const lines = source.split("\n");
   const marks = [];
   lines.forEach((line, index) => {
-    const match = /^\s*\/\/ (\d+[a-z]?)\)/.exec(line);
+    const match = /^\s*\/\/ (\d+[a-z]*)\)/.exec(line);
     if (match) marks.push({ id: match[1], index, head: line.trim() });
   });
   return { lines, marks };
@@ -7045,7 +7045,7 @@ try {
       "(() => { const list = document.querySelector('[data-whole-recent]'); return list ? [...list.querySelectorAll('li')].map(n => n.textContent.replace(/\\s+/g, ' ').trim()).join(' / ') : 'none'; })()",
     ),
   );
-  js("(() => { document.querySelector('.whole-row')?.click(); return 'ok'; })()");
+  js("(() => { document.querySelector('.whole-row .whole-name')?.click(); return 'ok'; })()");
   await sleep(400);
   const runsInfo = plain(
     js(
@@ -7057,7 +7057,7 @@ try {
       recentInfo.includes("BPM") &&
       runsInfo.includes("11-24 · 86 BPM") &&
       runsInfo.includes("±14 毫秒") &&
-      runsInfo.includes("那天没判稳"),
+      runsInfo.includes("没判稳"),
     `统计页：走通明细点得开、走通最多的卡下列最近三次（「${runsInfo.slice(0, 60)}」）`,
   );
   js(
@@ -7077,7 +7077,7 @@ try {
   await ab(["open", `${URL}?r=${Date.now()}#songs`]);
   await sleep(1400);
   const cornerText = plain(
-    js("(() => document.querySelector('.song-ran-corner')?.textContent?.replace(/\\s+/g, ' ').trim() ?? 'none')()"),
+    js("(() => document.querySelector('.song-card .song-ran-corner')?.textContent?.replace(/\\s+/g, ' ').trim() ?? 'none')()"),
   );
   log(
     cornerText.includes("走过整首") && cornerText.includes("92 BPM"),
@@ -7124,7 +7124,7 @@ try {
       "(() => { const circles = document.querySelectorAll('circle.whole-best').length; const meta = [...document.querySelectorAll('[data-whole-curves] li')].map(n => n.textContent.replace(/\\s+/g, ' ').trim()).join(' / '); return JSON.stringify({ circles, meta }); })()",
     ),
   );
-  js("(() => { document.querySelector('.whole-row')?.click(); return 'ok'; })()");
+  js("(() => { document.querySelector('.whole-row .whole-name')?.click(); return 'ok'; })()");
   await sleep(400);
   js("(() => { [...document.querySelectorAll('.whole-again')].find((node) => node.getAttribute('aria-label')?.includes('86 BPM'))?.click(); return 'ok'; })()");
   await sleep(1500);
@@ -7157,6 +7157,69 @@ try {
   log(tiers.includes("1") && tiers.includes("3"), `曲目页：角标按走通次数分档（读到「${tiers}」）`);
   js(
     "(() => { const raw = JSON.parse(sessionStorage.getItem('chk31.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok'; })()",
+  );
+
+  // 18ab) v0.187.0：点「最稳」那枚圈直接按那一遍的速度开整首连弹；明细里「判过稳」单独一列；角标有图例
+  js(
+    `(() => {
+      const raw = JSON.parse(localStorage.getItem("guitar.rhythm.v1") ?? "{}");
+      sessionStorage.setItem("chk32.rhythm", JSON.stringify(raw));
+      raw["song-star-run"] = {
+        bestBpm: 92,
+        sessions: 3,
+        minutes: 9,
+        lastAt: "2026-11-28",
+        title: "小星星 · 整首连弹",
+        wholeRuns: 2,
+        wholeHistory: [{ date: "2026-11-20", bpm: 80 }, { date: "2026-11-24", bpm: 86 }, { date: "2026-11-28", bpm: 92 }],
+        steadyHistory: [{ date: "2026-11-24", bpm: 86, stdevMs: 14.2 }, { date: "2026-11-28", bpm: 92, stdevMs: 9.5 }],
+        history: []
+      };
+      localStorage.setItem("guitar.rhythm.v1", JSON.stringify(raw));
+      return "ok";
+    })()`,
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1500);
+  const bestCircle = plain(
+    js(
+      "(() => { const hit = document.querySelector('.whole-best-hit'); return JSON.stringify({ hit: Boolean(hit), label: hit?.getAttribute('aria-label') ?? '' }); })()",
+    ),
+  );
+  js("(() => { document.querySelector('.whole-row .whole-name')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const judges = plain(
+    js("(() => [...document.querySelectorAll('[data-whole-runs] .whole-judge')].map((node) => node.textContent.trim()).join(','))()"),
+  );
+  js("(() => { document.querySelector('.whole-best-hit')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return 'ok'; })()");
+  await sleep(1500);
+  const bestJump = plain(
+    js(
+      "(() => ({ hash: location.hash, speed: document.querySelector('.follow input[aria-label=\"起始速度（每分钟拍数）\"]')?.value ?? '' }))()",
+    ),
+  );
+  let bestParsed = {};
+  try {
+    bestParsed = JSON.parse(bestJump);
+  } catch {
+    bestParsed = {};
+  }
+  await ab(["open", `${URL}?r=${Date.now()}#songs`]);
+  await sleep(1300);
+  const legend = plain(
+    js("(() => [...document.querySelectorAll('.song-legend .song-legend-chip')].map((node) => node.dataset.ranTier ?? '').join(','))()"),
+  );
+  log(
+    bestCircle.includes('"hit":true') &&
+      bestCircle.includes("最稳那一遍") &&
+      judges === "没判稳,判过稳,判过稳" &&
+      String(bestParsed.hash ?? "").startsWith("#songs") &&
+      String(bestParsed.speed ?? "") === "92" &&
+      legend === "1,2,3",
+    `统计页：最稳那枚圈能点、明细有「判过稳」一列、角标有图例（${judges} · 速度「${bestParsed.speed ?? ""}」 · 图例「${legend}」）`,
+  );
+  js(
+    "(() => { const raw = JSON.parse(sessionStorage.getItem('chk32.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok'; })()",
   );
 
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);

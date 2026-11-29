@@ -1835,12 +1835,17 @@ export default function Stats() {
                   const first = points[0];
                   const last = points[points.length - 1];
                   // 走通里判过稳的那几次，挑标准差最小的一个（v0.186.0）
-                  const bestSteady = points.reduce<{ index: number; date: string; stdevMs: number } | null>(
+                  const bestSteady = points.reduce<{
+                    index: number;
+                    date: string;
+                    stdevMs: number;
+                    bpm: number;
+                  } | null>(
                     (best, point, index) => {
                       const steady = row.runSteady.find((item) => item.date === point.date)?.stdevMs;
                       if (steady === undefined) return best;
                       if (!best || steady < best.stdevMs) {
-                        return { index, date: point.date, stdevMs: steady };
+                        return { index, date: point.date, stdevMs: steady, bpm: point.bpm };
                       }
                       return best;
                     },
@@ -1849,31 +1854,66 @@ export default function Stats() {
                   const open = wholePickId === row.song.id;
                   return (
                     <li key={row.song.id}>
-                      <button
-                        type="button"
-                        className="whole-row"
-                        aria-expanded={open}
-                        aria-label={`${row.song.title} 的走通速度：${first.date} 的 ${first.bpm} BPM，到 ${last.date} 的 ${last.bpm} BPM，共 ${points.length} 次。点开看每一次`}
-                        onClick={() => setWholePickId((current) => (current === row.song.id ? null : row.song.id))}
-                      >
-                        <span className="curve-name">{row.song.title}</span>
+                      <div className="whole-row">
+                        <button
+                          type="button"
+                          className="whole-name"
+                          aria-expanded={open}
+                          aria-label={`${row.song.title} 的走通速度：${first.date} 的 ${first.bpm} BPM，到 ${last.date} 的 ${last.bpm} BPM，共 ${points.length} 次。点开看每一次`}
+                          onClick={() => setWholePickId((current) => (current === row.song.id ? null : row.song.id))}
+                        >
+                          {row.song.title}
+                        </button>
                         <svg
                           className="curve-svg whole-curve-svg"
                           viewBox="0 0 120 30"
-                          role="img"
-                          aria-hidden="true"
+                          role="group"
+                          aria-label={`${row.song.title} 的走通速度折线${
+                            bestSteady === null
+                              ? ""
+                              : `，最稳的一遍是 ${bestSteady.date} 的 ${bestSteady.bpm} BPM`
+                          }`}
                         >
                           <path d={spark.d} />
-                        {bestSteady !== null && spark.dots[bestSteady.index] && (
-                          <circle
-                            className="whole-best"
-                            cx={spark.dots[bestSteady.index].x}
-                            cy={spark.dots[bestSteady.index].y}
-                            r={2.8}
-                          >
-                            <title>最稳：{bestSteady.date} ±{Math.round(bestSteady.stdevMs)} 毫秒</title>
-                          </circle>
-                        )}
+                          {bestSteady !== null && spark.dots[bestSteady.index] && (
+                            <g
+                              className="whole-best-hit"
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`按最稳那一遍（${bestSteady.date} · ${bestSteady.bpm} BPM）再走一遍`}
+                              onClick={() =>
+                                goTo("songs", undefined, {
+                                  run: row.song.id,
+                                  bpm: String(bestSteady.bpm),
+                                })
+                              }
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  goTo("songs", undefined, {
+                                    run: row.song.id,
+                                    bpm: String(bestSteady.bpm),
+                                  });
+                                }
+                              }}
+                            >
+                              <circle
+                                className="whole-best"
+                                cx={spark.dots[bestSteady.index].x}
+                                cy={spark.dots[bestSteady.index].y}
+                                r={2.8}
+                              />
+                              <circle
+                                className="whole-best-hit-area"
+                                cx={spark.dots[bestSteady.index].x}
+                                cy={spark.dots[bestSteady.index].y}
+                                r={8}
+                              />
+                              <title>
+                                最稳：{bestSteady.date} ±{Math.round(bestSteady.stdevMs)} 毫秒（点一下按这一遍再来）
+                              </title>
+                            </g>
+                          )}
                         </svg>
                         <span className="muted">
                           {first.bpm} → {last.bpm} BPM · {points.length} 次
@@ -1881,7 +1921,7 @@ export default function Stats() {
                             ? ""
                             : ` · 最稳 ${bestSteady.date.slice(5)} ±${Math.round(bestSteady.stdevMs)}`}
                         </span>
-                      </button>
+                      </div>
                       {open && (
                         <ul className="whole-runs" data-whole-runs={row.song.id}>
                           {points.map((point) => {
@@ -1891,8 +1931,11 @@ export default function Stats() {
                                 <span>
                                   {point.date.slice(5)} · {point.bpm} BPM
                                 </span>
+                                <span className={`whole-judge${steady === undefined ? " none" : " yes"}`}>
+                                  {steady === undefined ? "没判稳" : "判过稳"}
+                                </span>
                                 <span className="muted">
-                                  {steady === undefined ? "那天没判稳" : `±${Math.round(steady)} 毫秒`}
+                                  {steady === undefined ? "—" : `±${Math.round(steady)} 毫秒`}
                                 </span>
                                                               <button
                                   type="button"

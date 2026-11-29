@@ -298,6 +298,23 @@ export default function Songs() {
         {doneCount === 0 ? "——从第 1 首开始，慢速先把旋律走顺。" : "，挑下一首没练过的接着来。"}
       </p>
 
+      {/* 角标颜色说明（v0.187.0）：右上角那枚蓝标签的深浅按走通次数分三档 */}
+      <p className="song-legend" aria-label="角标颜色说明">
+        <span className="song-legend-label">右上角那枚标签：</span>
+        <span className="song-legend-chip" data-ran-tier={1} aria-hidden="true">
+          走过整首
+        </span>
+        <span>1 次</span>
+        <span className="song-legend-chip" data-ran-tier={2} aria-hidden="true">
+          走过整首
+        </span>
+        <span>2–3 次</span>
+        <span className="song-legend-chip" data-ran-tier={3} aria-hidden="true">
+          走过整首
+        </span>
+        <span>6 次以上</span>
+      </p>
+
       {/* 只看某一类（v0.178.0）：练到哪了这件事，一眼就该看得出还差哪几首 */}
       <div className="song-filter" role="group" aria-label="只看哪一类曲目">
         {([
