@@ -95,6 +95,8 @@ export interface FollowAlongProps {
   }) => void;
   /** 自动判稳出结果了（v0.177.0）：父组件把它记进那条跟练曲线的当天点上。 */
   onJudge?: (entry: { bpm: number; stdevMs: number; hits: number }) => void;
+  /** 圈着段的时候收起面板（v0.191.0）：父组件记一笔「上次只练了哪几小节」，下次一看就知道。 */
+  onSegment?: (seg: { from: number; to: number }) => void;
   /** 这一条自己选的判稳档位（v0.178.0）：有就用它，没有回落到全局默认。 */
   judgeLevel?: JudgeLevel | null;
   /** 用户在这一条上改了档位（v0.178.0）：曲目页按条目存，其它页面不传、继续记全局。 */
@@ -142,6 +144,7 @@ export default function FollowAlong({
   candBeats,
   onRound,
   onJudge,
+  onSegment,
   judgeLevel: judgeLevelOverride,
   onJudgeLevel,
 }: FollowAlongProps) {
@@ -893,7 +896,15 @@ export default function FollowAlong({
             {best ? ` · 之前最高 ${best} BPM` : ""}
           </p>
         </div>
-        <button type="button" className="btn" onClick={onClose}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            // 圈着段收起来也算「练过这一段」（v0.191.0）：记一笔，卡片上就能写「上次只练了 2–3 小节」
+            if (loopOn) onSegment?.({ from: loopStart, to: loopEnd });
+            onClose();
+          }}
+        >
           收起
         </button>
       </header>

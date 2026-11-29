@@ -19,7 +19,7 @@ SemVer：`MAJOR.MINOR.PATCH`
 | `packages/core` | 独立 | 只在自己的 API 变化时动；新增导出算 MINOR |
 | `plugins/dsh-guitar` | 独立 | 同上；插件与产品发版节奏不同，改插件才动 |
 
-当前：产品 `0.190.0`，core `0.66.0`，插件 `0.5.1`（v0.19.0 给 core 加了 `strumTab`（按音位排谱），算 MINOR；
+当前：产品 `0.191.0`，core `0.66.0`，插件 `0.5.1`（v0.19.0 给 core 加了 `strumTab`（按音位排谱），算 MINOR；
 v0.19.6 只是排版与记法，core 不动；v0.20.0 换渲染器、core 只多了一个 `alphatex.ts`（新导出 `tabToAlphaTex` 等），
 按「新增导出算 MINOR」本该升到 0.16.0，但 alphaTex 只是渲染适配层、不属于乐理 API，这次按 PATCH 处理；
 v0.21.2 给 `TabNote` 加了 `ghost`（弦不弹、谱上画 x），向下兼容，core 升到 `0.16.0`；
@@ -433,7 +433,7 @@ v0.174.0 新增 core 的 `songs.ts`（`SONGS` / `songById` / `songScoreIds`，�
 
 v0.175.0 只动 web：core 仍 `0.64.0`，没有新导出（`playTabs` 是 web 里 `useTone` 的新 API）；曲目页不新增 localStorage 键——成绩仍写 `guitar.rhythm.v1`，跟练轮次仍写 `guitar.rounds.v1`，加进计划仍写 `guitar.plan.v1`；谱图与上一版相同（190 张）。`PlanButton` 多了可选 `suffix`，只影响按钮文字。
 
-v0.176.0 只动前端（core 仍 \
+v0.176.0 只动前端（core 仍 0.64.0）：统计页加曲目卡；跟练里勾「录下来自动判稳」会用 MediaRecorder 录一遍再算；新增 Settings.songBalance（默认 60），判稳结果仍写 RhythmRecord.steadyHistory，不新增 localStorage 键。
 
 v0.177.0：core 0.65.0。history.ts 的 BpmPoint 新增可选 stdevMs、新增导出 noteJudge()（MINOR 级）；不新增 localStorage 键，只在 guitar.settings.v1 多一个 judgeTolerance，谱图仍是 190 张。
 
@@ -445,20 +445,22 @@ core 0.66.0 新增 songRunTab(song)（songs.ts）：把前四小节旋律与后�
 
 只动前端，core 仍 0.66.0。不新增 localStorage 键/字段：走通数仍记在 RhythmRecord.wholeRuns 上。
 
-v0.182.0 也只动前端（core 仍 \
+v0.182.0 也只动前端（core 仍 0.66.0）：新增 Settings.songSortWhole；统计页「走通最多」卡可点进整首连弹；整首走通后 500ms 自动收尾并给一句说明。
 
 v0.183.0 只动前端（core 仍 0.66.0）：记录里加可选字段 wholeHistory（每次走通记日期与 BPM，同日留最快、最多 24 条）；曲目页加走过整首的角标；统计页「走通最多」变成按钮，点进曲目页并以 ?run=<id> 直接开整首连弹。
 
 v0.184.0 只动前端（core 仍 0.66.0）：统计页读 RhythmRecord.wholeHistory 画「走通速度」折线；曲目卡角标改成按钮；统计页曲目列表加排序 chip。
 
-v0.185.0 只动前端（core 仍 \
+v0.185.0 只动前端（core 仍 0.66.0）：走通明细加「按这个速度再走一遍」；曲线标最稳（绿空心圈）；曲目卡角标带最近 BPM 三档。
 
-v0.186.0 只动前端（core 仍 \
+v0.186.0 只动前端（core 仍 0.66.0）：followRun 支持 bpmOverride（?bpm= 带速度进整首连弹）；角标按走通次数分三档深浅。
 
-v0.187.0 只动前端（core 仍 \
+v0.187.0 只动前端（core 仍 0.66.0）：最稳圈可点（透明的命中区）；明细多一列「判过稳」；角标加图例，图例用独立的 .song-legend-chip。
 
-v0.188.0 只动前端（core 仍 \
+v0.188.0 只动前端（core 仍 0.66.0）：明细里「判过稳」可点筛选；长按最稳圈看那天的细节；图例按需显示。
 
-v0.189.0 只动前端（core 仍 \
+v0.189.0 只动前端（core 仍 0.66.0）：「只看判过稳」升成整个统计页的全局 chip（组件内 wholeJudgeOnly，v0.190.0 才落进 Settings.songJudgeOnly）；长按说明点别处自动收；没走通过时图例位置是一句说明。
 
-只动前端（core 仍 0.66.0）：复用 Settings.songJudgeOnly 与 steadyHistory 的 romBar/	oBar，不新增 localStorage 键、不新增备份键。
+v0.190.0 只动前端（core 仍 0.66.0）：复用 Settings.songJudgeOnly 与 steadyHistory 的 fromBar / toBar，不新增 localStorage 键、不新增备份键。
+
+v0.191.0 只动前端（core 仍 0.66.0）：曲目页的「只看判过稳」再叠一层「走完整首」，与统计页 chip 用同一套口径；跟练面板收起时把当前圈段写进已有的 RhythmRecord.seg；占位按钮改按 lastAt 挑曲目。不新增 localStorage 键/字段。

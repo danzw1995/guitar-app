@@ -2,6 +2,16 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/)；版本时间线以 git tag 为准。
 
+## [0.191.0] - 2026-11-29
+
+### Added
+- 「只看判过稳」在曲目页再叠一层：判过稳但没走完整首的不算，chip 数字与空态文案跟着改
+- 圈着段收跟练面板时，把这一段记进 RhythmRecord.seg：卡上写「上次只练 第 2–3 小节」，统计页曲目行也一样
+- 占位句「去走一首」先挑最近练过、还没走通的那首（取 melody/strum/run 里最晚的 lastAt）
+
+### Fixed
+- 补回 docs/versioning.md 里被反斜杠截断的 7 行历史说明（v0.176.0–v0.189.0）
+
 ## [0.190.0] - 2026-11-29
 
 ### Added

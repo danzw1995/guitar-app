@@ -7554,6 +7554,47 @@ try {
     "})()",
   );
 
+  // 18ag) v0.191.0：只看判过稳要「整首走通过」；圈着段收起来，卡上记着「上次只练 2–3 小节」
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk37.rhythm', JSON.stringify(raw));" +
+      "const today = new Date().toLocaleDateString('sv-SE');" +
+      "raw['song-star-run'] = { bestBpm: 92, sessions: 2, minutes: 6, lastAt: today, title: '小星星 · 整首连弹', wholeRuns: 1, wholeHistory: [{ date: today, bpm: 92 }], steadyHistory: [{ date: today, bpm: 92, stdevMs: 9.5 }], seg: { from: 2, to: 3 }, history: [] };" +
+      // 判过稳、但只走了一小段没走完整首的就该被筛掉（v0.191.0）
+      "raw['song-joy-run'] = { bestBpm: 80, sessions: 1, minutes: 4, lastAt: today, title: '欢乐颂 · 整首连弹', wholeRuns: 0, wholeHistory: [], steadyHistory: [{ date: today, bpm: 80, stdevMs: 12 }], history: [] };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk37.settings', JSON.stringify(settings));" +
+      "settings.songJudgeOnly = false;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const v191bChip = plain(
+    js("(() => String([...document.querySelectorAll('.song-filter .chip')].map((node) => node.textContent?.trim() ?? '').find((text) => text.startsWith('只看判过稳')) ?? ''))()"),
+  );
+  const v191bSeg = plain(
+    js("(() => String([...document.querySelectorAll('.song-card')].find((card) => (card.textContent ?? '').includes('小星星'))?.querySelector('.song-whole')?.textContent?.trim() ?? ''))()"),
+  );
+  js("(() => { [...document.querySelectorAll('.song-filter .chip')].find((node) => (node.textContent ?? '').startsWith('只看判过稳'))?.click(); return 'ok'; })()");
+  await sleep(500);
+  const v191bCards = plain(js("(() => String(document.querySelectorAll('.song-card').length))()"));
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(sessionStorage.getItem('chk37.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(sessionStorage.getItem('chk37.settings') ?? 'null'); if (settings) localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  log(
+    v191bChip.includes("只看判过稳 1") && v191bSeg.includes("上次只练 第 2–3 小节") && v191bCards === "1",
+    "曲目页：只看判过稳只算走通过的；圈着段收起来，卡上记着「上次只练 2–3 小节」（chip「" +
+      v191bChip + "」· 卡上「" + v191bSeg + "」· 筛出 " + v191bCards + " 张）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

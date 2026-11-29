@@ -97,7 +97,8 @@ export default function Songs() {
               : tone === "strum"
                 ? { text: "还差旋律", tone: "half" as const }
                 : { text: "还没练过", tone: "none" as const };
-        return { song, melodyId, strumId, melodyBest, strumBest, tone, badge, wholeRuns: records[`${song.id}-run`]?.wholeRuns ?? 0, wholeHistory: records[`${song.id}-run`]?.wholeHistory ?? [], runJudged: (records[`${song.id}-run`]?.steadyHistory?.length ?? 0) > 0 };
+        const runRecord = records[`${song.id}-run`];
+        return { song, melodyId, strumId, melodyBest, strumBest, tone, badge, wholeRuns: runRecord?.wholeRuns ?? 0, wholeHistory: runRecord?.wholeHistory ?? [], runJudged: (runRecord?.steadyHistory?.length ?? 0) > 0, seg: runRecord?.seg, lastAt: [records[melodyId]?.lastAt ?? "", records[strumId]?.lastAt ?? "", runRecord?.lastAt ?? ""].sort().slice(-1)[0] ?? "" };
       }),
     [records],
   );
@@ -115,13 +116,14 @@ export default function Songs() {
     const byTone = filter === "all" ? songRows : songRows.filter((row) => row.tone === filter);
     const byWhole = wholeOnly ? byTone.filter((row) => row.wholeRuns > 0) : byTone;
     // 「只看判过稳」（v0.191.0）：跟统计页共用同一枚设置，筛的是「整首连弹判过稳」的曲子
-    const byJudge = judgeOnly ? byWhole.filter((row) => row.runJudged) : byWhole;
+    // v0.191.0 起再叠一层「走通过的」——只判过一段、没走完整首的不算，免得空态看起来像 bug
+    const byJudge = judgeOnly ? byWhole.filter((row) => row.runJudged && row.wholeRuns > 0) : byWhole;
     return sortByWhole
       ? [...byJudge].sort((a, b) => b.wholeRuns - a.wholeRuns || b.song.no - a.song.no)
       : byJudge;
   })();
   const wholeRunCount = songRows.filter((row) => row.wholeRuns > 0).length;
-  const judgedCount = songRows.filter((row) => row.runJudged).length;
+  const judgedCount = songRows.filter((row) => row.runJudged && row.wholeRuns > 0).length;
 
   // 进来先滚到上次看的那首（v0.180.0）：六张卡一屏放不下，回来还得自己找一遍。
   // 带 `run=<曲目 id>` 时（v0.183.0，从统计页「走通最多」点过来）直接开那一首的整首连弹。
@@ -211,6 +213,16 @@ export default function Songs() {
         steadyStdev: Math.round(bestSteady * 10) / 10,
       },
     };
+    setRecords(next);
+    saveRhythm(next);
+  }
+
+  /** 圈着段收起面板（v0.191.0）：记一笔「上次只练了哪几小节」，卡片上就能写出来。 */
+  function rememberSegment(seg: { from: number; to: number }): void {
+    if (!target) return;
+    const previous = records[target.id];
+    if (!previous) return;
+    const next: RhythmRecords = { ...records, [target.id]: { ...previous, seg } };
     setRecords(next);
     saveRhythm(next);
   }
@@ -308,9 +320,11 @@ export default function Songs() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  /** 占位句里的「去走一首」（v0.191.0）：挑第一首还没走通过的整首连弹，全走通过就挑第一首。 */
+  /** 占位句里的「去走一首」（v0.191.0）：挑最近练过、还没走通过的整首连弹；全走通过就挑第一首。 */
   function startFirstRun(): void {
-    const next = songRows.find((row) => row.wholeRuns === 0) ?? songRows[0];
+    const pending = songRows.filter((row) => row.wholeRuns === 0);
+    const next =
+      [...pending].sort((a, b) => b.lastAt.localeCompare(a.lastAt))[0] ?? songRows[0];
     if (next !== undefined) followRun(next.song);
   }
 
@@ -462,6 +476,9 @@ export default function Songs() {
                   <span className="song-whole" data-song-whole={wholeRuns}>
                     走通 {wholeRuns} 次
                     {wholeLast === undefined ? "" : ` · 最近 ${wholeLast} BPM`}
+                    {row.seg === undefined
+                      ? ""
+                      : ` · 上次只练 ${row.seg.from === row.seg.to ? `第 ${row.seg.from} 小节` : `第 ${row.seg.from}–${row.seg.to} 小节`}`}
                   </span>
                 )}
               </div>
@@ -572,7 +589,7 @@ export default function Songs() {
       {shownRows.length === 0 && (
         <p className="song-empty" role="status">
           {judgeOnly
-            ? "判过稳的是整首连弹——先在跟练里勾上「录下来自动判稳」，从头走一遍。"
+            ? "走过整首、并且判过稳的还没有——先在跟练里勾上「录下来自动判稳」，把一首从头走到尾。"
             : "这一类现在没有——换一个筛子看看。"}
         </p>
       )}
@@ -584,6 +601,7 @@ export default function Songs() {
           onClose={() => setTarget(null)}
           onRound={(entry) => pushRound(target.id, entry)}
           onJudge={judgeTarget}
+          onSegment={rememberSegment}
           judgeLevel={judgeLevelOf(target.id)}
           onJudgeLevel={(level: JudgeLevel) => setJudgeLevel(target.id, level)}
           previous={previousOf(target.id)}

@@ -389,6 +389,7 @@ export default function Stats() {
       wholeLastBpm: run?.wholeHistory?.slice(-1)[0]?.bpm ?? 0,
       wholeHistory: run?.wholeHistory ?? [],
       runSteady: run?.steadyHistory ?? [],
+      runSeg: run?.seg,
       best,
       sessions,
       lastAt,
@@ -402,10 +403,11 @@ export default function Stats() {
     .filter((row) => row.wholeHistory.length >= 2)
     .sort((a, b) => b.wholeHistory.length - a.wholeHistory.length)
     .slice(0, 4);
-  /** 判过稳的曲子有几首（v0.189.0）：没有的话「只看判过稳」这枚 chip 不显示。 */
-  const judgeOnlyCount = songRows.filter((row) => row.runSteady.length > 0).length;
+  /** 判过稳的曲子有几首（v0.189.0）：没有的话「只看判过稳」这枚 chip 不显示。
+   *  v0.191.0 起跟曲目页同一套口径：判过稳还得**走完整首**才算，两边数字才对得上。 */
+  const judgeOnlyCount = songRows.filter((row) => row.runSteady.length > 0 && row.wholeRuns > 0).length;
   const shownWholeCurves = judgeOnly
-    ? wholeCurves.filter((row) => row.runSteady.length > 0)
+    ? wholeCurves.filter((row) => row.runSteady.length > 0 && row.wholeRuns > 0)
     : wholeCurves;
   /** 行内要画哪几个点：全局筛子开着时只留判过稳的那几次（v0.189.0）。 */
   const pointsOf = (row: (typeof shownWholeCurves)[number]) =>
@@ -1841,6 +1843,9 @@ export default function Stats() {
                   )}
                   {row.wholeRuns > 0 ? ` · 走通 ${row.wholeRuns} 次` : ""} · 练 {row.sessions} 次
                   {row.lastAt ? ` · ${row.lastAt.slice(5)}` : ""}
+                  {row.runSeg === undefined
+                    ? ""
+                    : ` · 上次只练 ${row.runSeg.from === row.runSeg.to ? `第 ${row.runSeg.from} 小节` : `第 ${row.runSeg.from}–${row.runSeg.to} 小节`}`}
                 </span>
               </li>
             ))}
