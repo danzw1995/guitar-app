@@ -7686,6 +7686,104 @@ try {
       v192Seg.text + "」· 圈住 " + v192Loop.from + "–" + v192Loop.to + " · 段数 " + v192History.history.length + " · 最新 " + String(v192Last.from) + "–" + String(v192Last.to) + " · 空态「" + v192Empty.text.slice(0, 12) + "」）",
   );
 
+  // 18ai) v0.193.0：卡上按「练得最多」挑一段显示；统计页有「最常练的小段」点得动；空态走一首后自动关筛子
+  js(
+    "(() => {" +
+      "sessionStorage.setItem('chk41.rhythm', localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk41.settings', localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "const today = new Date().toLocaleDateString('sv-SE');" +
+      "const raw = { 'song-star-run': { bestBpm: 88, sessions: 2, minutes: 5, lastAt: today, title: '小星星 · 整首连弹', wholeRuns: 1, wholeHistory: [{ date: today, bpm: 88 }], steadyHistory: [], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25', times: 1 }, { from: 2, to: 3, at: '2026-11-28', times: 4 }], history: [] } };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "settings.songJudgeOnly = false;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const v193Seg = JSON.parse(
+    plain(
+      js("(() => { const card = [...document.querySelectorAll('.song-card')].find((node) => (node.textContent ?? '').includes('小星星')); const seg = card?.querySelector('.song-seg'); return JSON.stringify({ text: seg?.textContent?.trim() ?? '', times: seg?.getAttribute('data-seg-times') ?? '' }); })()"),
+    ),
+  );
+  js("(() => { const card = [...document.querySelectorAll('.song-card')].find((node) => (node.textContent ?? '').includes('小星星')); card?.querySelector('.song-seg')?.click(); return 'ok'; })()");
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1500);
+  const v193Stats = JSON.parse(
+    plain(
+      js("(() => { const rows = [...document.querySelectorAll('.song-seg-list .song-seg-row')]; return JSON.stringify({ count: rows.length, first: rows[0]?.textContent?.replace(/\\s+/g, ' ').trim() ?? '' }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-list .song-seg-row')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v193Jump = JSON.parse(
+    plain(
+      js("(() => JSON.stringify({ hash: location.hash, from: document.querySelector('.follow select[aria-label=\"循环从第几小节开始\"]')?.value ?? '', to: document.querySelector('.follow select[aria-label=\"循环到第几小节结束\"]')?.value ?? '' }))()"),
+    ),
+  );
+  js("(() => { [...document.querySelectorAll('.follow .btn')].find((node) => (node.textContent ?? '').trim() === '收起')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { const card = [...document.querySelectorAll('.song-card')].find((node) => (node.textContent ?? '').includes('小星星')); card?.querySelector('.song-seg')?.click(); return 'ok'; })()");
+  await sleep(900);
+  const v193Loop = JSON.parse(
+    plain(
+      js("(() => JSON.stringify({ from: document.querySelector('.follow select[aria-label=\"循环从第几小节开始\"]')?.value ?? '', to: document.querySelector('.follow select[aria-label=\"循环到第几小节结束\"]')?.value ?? '' }))()"),
+    ),
+  );
+  js("(() => { [...document.querySelectorAll('.follow .btn')].find((node) => (node.textContent ?? '').trim() === '收起')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "delete raw['song-star-run'];" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "settings.songJudgeOnly = true;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  js("(() => { document.querySelector('.song-empty .song-legend-go')?.click(); return 'ok'; })()");
+  await sleep(900);
+  js("(() => { [...document.querySelectorAll('.follow .btn')].find((node) => (node.textContent ?? '').trim() === '开始跟练')?.click(); return 'ok'; })()");
+  await sleep(1500);
+  js("(() => { [...document.querySelectorAll('.follow .btn')].find((node) => (node.textContent ?? '').trim() === '停止')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  js("(() => { [...document.querySelectorAll('.follow .btn')].find((node) => (node.textContent ?? '').trim() === '记录成绩')?.click(); return 'ok'; })()");
+  await sleep(900);
+  const v193Clear = JSON.parse(
+    plain(
+      js("(() => { const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}'); return JSON.stringify({ judgeOnly: settings.songJudgeOnly === true, empty: document.querySelectorAll('.song-empty').length, cards: document.querySelectorAll('.song-card').length }); })()"),
+    ),
+  );
+  js(
+    "(() => {" +
+      "localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk41.rhythm') ?? '{}');" +
+      "localStorage.setItem('guitar.settings.v1', sessionStorage.getItem('chk41.settings') ?? '{}');" +
+      "return 'ok';" +
+    "})()",
+  );
+  log(
+    v193Seg.text.includes("常练 第 2–3 小节 · 4 次") &&
+      v193Seg.times === "4" &&
+      v193Loop.from === "2" &&
+      v193Loop.to === "3" &&
+      v193Stats.count >= 1 &&
+      v193Stats.first.includes("小星星") &&
+      v193Stats.first.includes("第 2–3 小节 · 4 次") &&
+      String(v193Jump.hash).includes("#songs") &&
+      v193Jump.from === "2" &&
+      v193Jump.to === "3" &&
+      v193Clear.judgeOnly === false &&
+      v193Clear.empty === 0 &&
+      v193Clear.cards > 0,
+    "曲目页与统计页：按「练得最多」挑一段、点一下圈回去；空态走一首后自动关筛子（卡上「" +
+      v193Seg.text + "」· 圈住 " + v193Loop.from + "–" + v193Loop.to + " · 统计行「" + v193Stats.first + "」· 跳到 " + v193Jump.hash + " · 关筛 " + String(v193Clear.judgeOnly) + "）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

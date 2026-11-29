@@ -297,11 +297,13 @@ export interface WholeRunPoint {
   bpm: number;
 }
 
-/** 圈着练过的那一段：第几小节到第几小节、哪天练的（v0.192.0）。 */
+/** 圈着练过的那一段：第几小节到第几小节、哪天练的（v0.192.0）、练过几次（v0.193.0）。 */
 export interface SegPoint {
   from: number;
   to: number;
   at: string;
+  /** 这一段一共圈着练过几次；老数据没有就按 1 算（v0.193.0） */
+  times?: number;
 }
 
 /** 某一遍「稳不稳」：哪天、什么速度、标准差多少（毫秒）。 */
@@ -462,7 +464,7 @@ function parseSeg(value: unknown): { from: number; to: number } | null {
   return { from, to };
 }
 
-/** 圈着练过的那几段（v0.192.0）：同一段只留最新那条，从旧到新，最多 8 条。 */
+/** 圈着练过的那几段（v0.192.0）：同一段只留最新那条，从旧到新，最多 8 条；练过几次也记着（v0.193.0）。 */
 function parseSegHistory(value: unknown): SegPoint[] {
   if (!Array.isArray(value)) return [];
   const kept = new Map<string, SegPoint>();
@@ -472,7 +474,21 @@ function parseSegHistory(value: unknown): SegPoint[] {
     const seg = parseSeg(item);
     if (seg === null) continue;
     if (typeof item.at !== "string" || !isValidDateKey(item.at)) continue;
-    kept.set(`${seg.from}-${seg.to}`, { ...seg, at: item.at });
+    const timesRaw = Number(item.times);
+    const times =
+      Number.isInteger(timesRaw) && timesRaw > 0 ? Math.min(999, timesRaw) : 1;
+    const key = `${seg.from}-${seg.to}`;
+    const previous = kept.get(key);
+    if (previous === undefined) {
+      kept.set(key, { ...seg, at: item.at, times });
+      continue;
+    }
+    const newer = item.at >= previous.at ? item.at : previous.at;
+    kept.set(key, {
+      ...seg,
+      at: newer,
+      times: Math.max(previous.times ?? 1, times),
+    });
   }
   return [...kept.values()]
     .sort((a, b) => a.at.localeCompare(b.at))

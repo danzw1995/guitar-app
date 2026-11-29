@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   SONGS,
   songRunTab,
@@ -41,7 +41,7 @@ interface FollowTarget {
 }
 
 /** 曲目页（v0.174.0）：把碎片练习串成「能弹一首」。 */
-/** 卡片上「上次只练…」那枚按钮的悬浮说明（v0.192.0）：列出最近练过的几段。 */
+/** 卡片上「上次只练…」那枚按钮的悬浮说明（v0.192.0）：列出最近练过的几段，带次数（v0.193.0）。 */
 function segTitle(row: { seg?: { from: number; to: number }; segHistory?: SegPoint[] }): string {
   const history = row.segHistory ?? [];
   const head = "点一下：按这一段圈回去，再走一遍";
@@ -51,9 +51,27 @@ function segTitle(row: { seg?: { from: number; to: number }; segHistory?: SegPoi
     .slice(0, 3)
     .map(
       (item) =>
-        `${item.at.slice(5)} 练的 第 ${item.from === item.to ? item.from : `${item.from}–${item.to}`} 小节`,
+        `${item.at.slice(5)} 练的 第 ${item.from === item.to ? item.from : `${item.from}–${item.to}`} 小节${
+          (item.times ?? 1) > 1 ? `（${item.times} 次）` : ""
+        }`,
     );
   return `${head}。最近练过：${list.join("；")}`;
+}
+
+/** 最常圈着练的那一段（v0.193.0）：次数多的优先，一样多时取更近的。 */
+function topSegment(history: SegPoint[]): SegPoint | null {
+  let best: SegPoint | null = null;
+  for (const item of history) {
+    if (best === null) {
+      best = item;
+      continue;
+    }
+    const times = item.times ?? 1;
+    const bestTimes = best.times ?? 1;
+    // 同一天练过好几段时（`at` 都一样）取数组里靠后的那条——也就是最后圈的那段
+    if (times > bestTimes || (times === bestTimes && item.at >= best.at)) best = item;
+  }
+  return best;
 }
 
 export default function Songs() {
@@ -122,6 +140,11 @@ export default function Songs() {
   const [sortByWhole, setSortByWhole] = useState(() => loadSettings().songSortWhole);
   /** 「只看判过稳」跟统计页共用 `Settings.songJudgeOnly`（v0.191.0）：两页看到的是同一批曲子。 */
   const [judgeOnly, setJudgeOnly] = useState(() => loadSettings().songJudgeOnly);
+  /**
+   * 从「筛空了的空态」点「去走一首」进来（v0.193.0）：走通一遍就把筛子关掉——
+   * 否则练完回来还是空的，人会以为白练了。
+   */
+  const autoClearJudge = useRef(false);
   /**
    * 走通筛选 + 排序（v0.181.0）：整套过一遍才是「整首」，所以它单独一层筛子，
    * 跟「还差伴奏」这类进度筛子叠加使用（先按进度筛，再挑走过整首的）。
@@ -234,15 +257,18 @@ export default function Songs() {
   }
 
   /** 圈着段收起面板（v0.191.0）：记一笔「上次只练了哪几小节」，卡片上就能写出来。
-   *  v0.192.0 起同时记进 segHistory（同一段再练只刷新日期、最多 8 段），卡片 title 里能列出最近几段。 */
+   *  v0.192.0 起同时记进 segHistory（同一段再练只刷新日期、最多 8 段）。
+   *  v0.193.0 起记次数：同一段再练一次就 +1，卡片上按「练得最多」挑一段显示。 */
   function rememberSegment(seg: { from: number; to: number }): void {
     if (!target) return;
     const previous = records[target.id];
     if (!previous) return;
-    const kept = (previous.segHistory ?? []).filter(
-      (item) => item.from !== seg.from || item.to !== seg.to,
-    );
-    const segHistory = [...kept, { ...seg, at: today }].slice(-8);
+    const kept = [...(previous.segHistory ?? [])];
+    const index = kept.findIndex((item) => item.from === seg.from && item.to === seg.to);
+    const times =
+      index >= 0 ? Math.min(999, (kept[index].times ?? 1) + 1) : 1;
+    const rest = kept.filter((_, position) => position !== index);
+    const segHistory = [...rest, { ...seg, at: today, times }].slice(-8);
     const next: RhythmRecords = { ...records, [target.id]: { ...previous, seg, segHistory } };
     setRecords(next);
     saveRhythm(next);
@@ -275,6 +301,14 @@ export default function Songs() {
     };
     setRecords(next);
     saveRhythm(next);
+
+    // 从筛空的空态点进来、这次练完记了成绩：把「只看判过稳」关掉（v0.193.0）——
+    // 不管走没走通，都不该让人练完回来还是面对一张空列表。
+    if (autoClearJudge.current) {
+      autoClearJudge.current = false;
+      setJudgeOnly(false);
+      saveSettings({ ...loadSettings(), songJudgeOnly: false });
+    }
 
     const progress = loadProgress();
     const completed = Object.values(progress).filter((item) => item.completed).length;
@@ -341,8 +375,10 @@ export default function Songs() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  /** 占位句里的「去走一首」（v0.191.0）：挑最近练过、还没走通过的整首连弹；全走通过就挑第一首。 */
+  /** 占位句里的「去走一首」（v0.191.0）：挑最近练过、还没走通过的整首连弹；全走通过就挑第一首。
+   *  v0.193.0：如果是从「筛空了的空态」点进来的，走通一遍后自动把筛子关掉。 */
   function startFirstRun(): void {
+    autoClearJudge.current = judgeOnly;
     const pending = songRows.filter((row) => row.wholeRuns === 0);
     const next =
       [...pending].sort((a, b) => b.lastAt.localeCompare(a.lastAt))[0] ?? songRows[0];
@@ -467,6 +503,10 @@ export default function Songs() {
         {shownRows.map((row) => {
           const { song, melodyId, strumId, melodyBest, strumBest, badge, wholeRuns, wholeHistory } = row;
           const wholeLast = wholeHistory.slice(-1)[0]?.bpm;
+          /** 卡片上显示、点下去圈回的那一段（v0.193.0）：练得最多的优先，没练过就退回最后一次。 */
+          const segPoint: { from: number; to: number; times?: number } | undefined =
+            topSegment(row.segHistory) ?? row.seg;
+          const segTimes = segPoint?.times ?? 1;
           return (
             <article
               className={`song-card${wholeRuns > 0 ? " song-ran" : ""}`}
@@ -497,19 +537,21 @@ export default function Songs() {
                   <span className="song-whole" data-song-whole={wholeRuns}>
                     走通 {wholeRuns} 次
                     {wholeLast === undefined ? "" : ` · 最近 ${wholeLast} BPM`}
-                    {row.seg === undefined ? null : (
+                    {segPoint === undefined ? null : (
                       <>
                         {" · "}
                         <button
                           type="button"
                           className="song-seg"
+                          data-seg-times={segTimes}
                           title={segTitle(row)}
-                          onClick={() => followRun(song, undefined, row.seg)}
+                          onClick={() => followRun(song, undefined, segPoint)}
                         >
-                          上次只练{" "}
-                          {row.seg.from === row.seg.to
-                            ? `第 ${row.seg.from} 小节`
-                            : `第 ${row.seg.from}–${row.seg.to} 小节`}
+                          {segTimes >= 2 ? "常练 " : "上次只练 "}
+                          {segPoint.from === segPoint.to
+                            ? `第 ${segPoint.from} 小节`
+                            : `第 ${segPoint.from}–${segPoint.to} 小节`}
+                          {segTimes >= 2 ? ` · ${segTimes} 次` : ""}
                         </button>
                       </>
                     )}

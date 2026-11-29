@@ -392,8 +392,8 @@ test("合并圈着练的段：同一段留日期更新的那条，最多 8 条�
       lastAt: "2026-11-20",
       seg: { from: 1, to: 2 },
       segHistory: [
-        { from: 1, to: 2, at: "2026-11-18" },
-        { from: 2, to: 3, at: "2026-11-20" },
+        { from: 1, to: 2, at: "2026-11-18", times: 2 },
+        { from: 2, to: 3, at: "2026-11-20", times: 1 },
       ],
     },
   };
@@ -404,8 +404,8 @@ test("合并圈着练的段：同一段留日期更新的那条，最多 8 条�
       minutes: 9,
       lastAt: "2026-11-21",
       segHistory: [
-        { from: 1, to: 2, at: "2026-11-21" },
-        { from: 4, to: 6, at: "2026-11-21" },
+        { from: 1, to: 2, at: "2026-11-21", times: 3 },
+        { from: 4, to: 6, at: "2026-11-21", times: 1 },
         ...Array.from({ length: 8 }, (_, index) => ({
           from: 10 + index,
           to: 11 + index,
@@ -421,6 +421,7 @@ test("合并圈着练的段：同一段留日期更新的那条，最多 8 条�
   assert.equal(merged.length, 8, "最多留 8 段");
   const oneTwo = merged.find((item) => item.from === 1 && item.to === 2);
   assert.equal(oneTwo.at, "2026-11-21", "同一段取日期更新的那条");
+  assert.equal(oneTwo.times, 3, "练过几次取两边的较大值（v0.193.0）");
   assert.equal(merged[merged.length - 1].at, "2026-11-21", "按日期排好，最新的在最后");
   assert.ok(merged.some((item) => item.from === 4 && item.to === 6), "另一份独有的段也带过来");
   assert.ok(
@@ -460,7 +461,7 @@ test("合并圈着练的段：from 大于 to、缺日期、越界的都不进（
     },
   ).next.data["guitar.rhythm.v1"]["s0-crawl"].segHistory;
   assert.equal(merged.length, 1, "只留下合法的那一段");
-  assert.deepEqual(merged[0], { from: 2, to: 3, at: "2026-11-20" });
+  assert.deepEqual(merged[0], { from: 2, to: 3, at: "2026-11-20", times: 1 });
 });
 
 test("合并稳度曲线：同一天取更稳的那个，连它「只弹 2–3 小节」的区间一起带过来", () => {

@@ -7449,6 +7449,43 @@ button.steady-best-tag:hover {
   outline-offset: 1px;
 }
 
+/* 统计页「最常练的小段」（v0.193.0）：一行一段，整行能点 */
+.song-seg-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.song-seg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.song-seg-row:hover,
+.song-seg-row:focus-visible {
+  border-color: var(--accent);
+}
+
+.song-seg-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .song-card.song-last {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(232, 176, 75, 0.35);

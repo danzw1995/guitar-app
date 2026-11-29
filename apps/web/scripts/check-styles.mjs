@@ -1966,7 +1966,19 @@ expect(
   })(),
 );
 
-console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {
-  console.log(`失败：${failures.join("、")}`);
+// 统计页「最常练的小段」整行能点、够 40 高（v0.193.0）
+expect(
+  "统计页「最常练的小段」整行能点、够 40 高 (v0.193.0)",
+  (() => {
+    const row = anyDecls(".song-seg-row");
+    return (
+      Number.parseInt(row.get("min-height") || "0", 10) >= 40 &&
+      (row.get("width") || "") === "100%" &&
+      (row.get("cursor") || "") === "pointer"
+    );
+  })(),
+);
+
+console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

@@ -193,7 +193,10 @@ function mergePoints(
     .slice(-cap);
 }
 
-/** 圈着练过的那几段（v0.192.0）：同一段（from–to）只留日期更新的那条，最多 8 条。 */
+/**
+ * 圈着练过的那几段（v0.192.0）：同一段（from–to）只留日期更新的那条，最多 8 条。
+ * 练过几次取两边的较大值（v0.193.0）——两边各练过几次，谁也不能替对方作证。
+ */
 function mergeSegHistory(current: unknown, incoming: unknown): Dict[] {
   const kept = new Map<string, Dict>();
   const list = [
@@ -205,12 +208,23 @@ function mergeSegHistory(current: unknown, incoming: unknown): Dict[] {
     const from = num(raw.from);
     const to = num(raw.to);
     const at = typeof raw.at === "string" ? raw.at : "";
+    const timesRaw = num(raw.times);
+    const times =
+      Number.isInteger(timesRaw) && timesRaw > 0 ? Math.min(999, timesRaw) : 1;
     if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || !at) continue;
     const key = `${from}-${to}`;
     const previous = kept.get(key);
-    if (previous === undefined || String(previous.at) <= at) {
-      kept.set(key, { from, to, at });
+    if (previous === undefined) {
+      kept.set(key, { from, to, at, times });
+      continue;
     }
+    const newerAt = String(previous.at) >= at ? String(previous.at) : at;
+    kept.set(key, {
+      from,
+      to,
+      at: newerAt,
+      times: Math.max(Number(previous.times ?? 1), times),
+    });
   }
   return [...kept.values()]
     .sort((a, b) => String(a.at).localeCompare(String(b.at)))

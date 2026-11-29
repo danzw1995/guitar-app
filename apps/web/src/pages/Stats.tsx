@@ -390,6 +390,8 @@ export default function Stats() {
       wholeHistory: run?.wholeHistory ?? [],
       runSteady: run?.steadyHistory ?? [],
       runSeg: run?.seg,
+      /** 圈着练过的每一段（v0.192.0），带练过几次（v0.193.0）。 */
+      segHistory: run?.segHistory ?? [],
       best,
       sessions,
       lastAt,
@@ -418,6 +420,14 @@ export default function Stats() {
   const shownSongRows = songSortRan
     ? [...songTop].sort((a, b) => b.wholeRuns - a.wholeRuns || b.best - a.best)
     : songTop;
+  /** 最常圈着练的几段（v0.193.0）：按次数排，一样多取更近的；只列前五条。 */
+  const songSegRows = songRows
+    .flatMap((row) => row.segHistory.map((seg) => ({ song: row.song, seg })))
+    .sort(
+      (a, b) =>
+        (b.seg.times ?? 1) - (a.seg.times ?? 1) || b.seg.at.localeCompare(a.seg.at),
+    )
+    .slice(0, 5);
 
   // 和弦转换：四组进行各自练到多快（`guitar.chords.v1`，v0.59.0 起）
   const chords = loadChords();
@@ -1871,6 +1881,39 @@ export default function Stats() {
               </li>
             ))}
           </ul>
+          {songSegRows.length > 0 && (
+            <>
+              <h3 className="stat-sub">
+                最常练的小段
+                <span className="stat-sub-note">圈着练的那几段，按次数排（v0.193.0）</span>
+              </h3>
+              <ul className="song-seg-list" data-song-segs="">
+                {songSegRows.map((item) => (
+                  <li key={`${item.song.id}-${item.seg.from}-${item.seg.to}`}>
+                    <button
+                      type="button"
+                      className="song-seg-row"
+                      title="点一下：按这一段圈回去，再走一遍"
+                      onClick={() =>
+                        goTo("songs", undefined, {
+                          run: item.song.id,
+                          from: String(item.seg.from),
+                          to: String(item.seg.to),
+                        })
+                      }
+                    >
+                      <span>{item.song.title}</span>
+                      <span className="muted">
+                        第 {item.seg.from === item.seg.to ? item.seg.from : `${item.seg.from}–${item.seg.to}`} 小节
+                        {" · "}
+                        {item.seg.times ?? 1} 次 · {item.seg.at.slice(5)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {wholeCurves.length > 0 && (
             <>
               <h3 className="stat-sub">
