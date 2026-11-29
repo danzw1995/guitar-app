@@ -7270,6 +7270,27 @@ button.steady-best-tag:hover {
 .whole-recent {
   margin: 0 0 10px;
 }
+.whole-best {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.6;
+}
+.whole-again {
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.song-ran-corner[data-ran-tier="2"] {
+  background: rgba(88, 166, 255, 0.32);
+  color: var(--text);
+}
+.song-ran-corner[data-ran-tier="3"] {
+  background: rgba(88, 166, 255, 0.68);
+  color: var(--text);
+  font-weight: 600;
+}
 .whole-curve-svg path {
   fill: none;
   stroke: var(--blue);

@@ -1758,7 +1758,7 @@ export default function Stats() {
                       <span className="muted">
                         {steady === undefined ? "那天没判稳" : `±${Math.round(steady)} 毫秒`}
                       </span>
-                    </li>
+</li>
                   );
                 })}
             </ul>
@@ -1834,6 +1834,18 @@ export default function Stats() {
                   );
                   const first = points[0];
                   const last = points[points.length - 1];
+                  // 走通里判过稳的那几次，挑标准差最小的一个（v0.186.0）
+                  const bestSteady = points.reduce<{ index: number; date: string; stdevMs: number } | null>(
+                    (best, point, index) => {
+                      const steady = row.runSteady.find((item) => item.date === point.date)?.stdevMs;
+                      if (steady === undefined) return best;
+                      if (!best || steady < best.stdevMs) {
+                        return { index, date: point.date, stdevMs: steady };
+                      }
+                      return best;
+                    },
+                    null,
+                  );
                   const open = wholePickId === row.song.id;
                   return (
                     <li key={row.song.id}>
@@ -1852,9 +1864,22 @@ export default function Stats() {
                           aria-hidden="true"
                         >
                           <path d={spark.d} />
+                        {bestSteady !== null && spark.dots[bestSteady.index] && (
+                          <circle
+                            className="whole-best"
+                            cx={spark.dots[bestSteady.index].x}
+                            cy={spark.dots[bestSteady.index].y}
+                            r={2.8}
+                          >
+                            <title>最稳：{bestSteady.date} ±{Math.round(bestSteady.stdevMs)} 毫秒</title>
+                          </circle>
+                        )}
                         </svg>
                         <span className="muted">
                           {first.bpm} → {last.bpm} BPM · {points.length} 次
+                          {bestSteady === null
+                            ? ""
+                            : ` · 最稳 ${bestSteady.date.slice(5)} ±${Math.round(bestSteady.stdevMs)}`}
                         </span>
                       </button>
                       {open && (
@@ -1869,7 +1894,20 @@ export default function Stats() {
                                 <span className="muted">
                                   {steady === undefined ? "那天没判稳" : `±${Math.round(steady)} 毫秒`}
                                 </span>
-                              </li>
+                                                              <button
+                                  type="button"
+                                  className="btn-quiet whole-again"
+                                  aria-label={`按 ${point.bpm} BPM 再走一遍「${row.song.title}」的整首连弹`}
+                                  onClick={() =>
+                                    goTo("songs", undefined, {
+                                      run: row.song.id,
+                                      bpm: String(point.bpm),
+                                    })
+                                  }
+                                >
+                                  按这个速度再走一遍
+                                </button>
+</li>
                             );
                           })}
                         </ul>

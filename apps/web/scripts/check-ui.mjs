@@ -7087,6 +7087,78 @@ try {
     "(() => { const raw = JSON.parse(sessionStorage.getItem('chk30.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok'; })()",
   );
 
+  // 18z) v0.186.0：走通明细里「按这个速度再走一遍」把速度带到跟练面板；曲线标出最稳那次
+  js(
+    `(() => {
+      const raw = JSON.parse(localStorage.getItem("guitar.rhythm.v1") ?? "{}");
+      sessionStorage.setItem("chk31.rhythm", JSON.stringify(raw));
+      raw["song-star-run"] = {
+        bestBpm: 92,
+        sessions: 3,
+        minutes: 9,
+        lastAt: "2026-11-28",
+        title: "小星星 · 整首连弹",
+        wholeRuns: 2,
+        wholeHistory: [{ date: "2026-11-20", bpm: 80 }, { date: "2026-11-24", bpm: 86 }, { date: "2026-11-28", bpm: 92 }],
+        steadyHistory: [{ date: "2026-11-24", bpm: 86, stdevMs: 14.2 }, { date: "2026-11-28", bpm: 92, stdevMs: 9.5 }],
+        history: []
+      };
+      raw["song-tiger-run"] = {
+        bestBpm: 88,
+        sessions: 6,
+        minutes: 18,
+        lastAt: "2026-11-28",
+        title: "两只老虎 · 整首连弹",
+        wholeRuns: 6,
+        wholeHistory: [{ date: "2026-11-21", bpm: 82 }, { date: "2026-11-28", bpm: 88 }],
+        history: []
+      };
+      localStorage.setItem("guitar.rhythm.v1", JSON.stringify(raw));
+      return "ok";
+    })()`,
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1500);
+  const bestInfo = plain(
+    js(
+      "(() => { const circles = document.querySelectorAll('circle.whole-best').length; const meta = [...document.querySelectorAll('[data-whole-curves] li')].map(n => n.textContent.replace(/\\s+/g, ' ').trim()).join(' / '); return JSON.stringify({ circles, meta }); })()",
+    ),
+  );
+  js("(() => { document.querySelector('.whole-row')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { [...document.querySelectorAll('.whole-again')].find((node) => node.getAttribute('aria-label')?.includes('86 BPM'))?.click(); return 'ok'; })()");
+  await sleep(1500);
+  const againInfo = plain(
+    js(
+      "(() => ({ hash: location.hash, speed: document.querySelector('.follow input[aria-label=\"起始速度（每分钟拍数）\"]')?.value ?? '', head: document.querySelector('.follow h3')?.textContent?.trim() ?? '' }))()",
+    ),
+  );
+  let againParsed = {};
+  try {
+    againParsed = JSON.parse(againInfo);
+  } catch {
+    againParsed = {};
+  }
+  log(
+    bestInfo.includes('"circles":1') &&
+      bestInfo.includes("最稳") &&
+      String(againParsed.hash ?? "").startsWith("#songs") &&
+      String(againParsed.speed ?? "") === "86" &&
+      String(againParsed.head ?? "").includes("整首连弹"),
+    `统计页：最稳那枚圈在曲线里、走通明细能把速度带回面板（${bestInfo.slice(0, 40)} · 速度「${againParsed.speed ?? ""}」）`,
+  );
+
+  // 18aa) v0.186.0：角标按走通次数分三档深浅
+  await ab(["open", `${URL}?r=${Date.now()}#songs`]);
+  await sleep(1400);
+  const tiers = plain(
+    js("(() => [...document.querySelectorAll('.song-ran-corner')].map((node) => node.dataset.ranTier ?? '').join(','))()"),
+  );
+  log(tiers.includes("1") && tiers.includes("3"), `曲目页：角标按走通次数分档（读到「${tiers}」）`);
+  js(
+    "(() => { const raw = JSON.parse(sessionStorage.getItem('chk31.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok'; })()",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

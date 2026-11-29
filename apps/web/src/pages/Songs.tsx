@@ -121,11 +121,14 @@ export default function Songs() {
   useEffect(() => {
     const route = parseHash(window.location.hash);
     const runId = route?.query.run;
+    const runBpmRaw = Number(route?.query.bpm);
+    const runBpm =
+      Number.isInteger(runBpmRaw) && runBpmRaw >= 40 && runBpmRaw <= 200 ? runBpmRaw : undefined;
     if (runId) {
       const song = SONGS.find((item) => item.id === runId);
       window.history.replaceState(null, "", "#songs");
       if (song) {
-        followRun(song);
+        followRun(song, runBpm);
         return;
       }
     }
@@ -258,16 +261,21 @@ export default function Songs() {
    * 整首连弹（v0.179.0）：前四小节弹旋律、后四小节扫弦，接成一条八小节的谱。
    * 一次判稳量的是「两条合起来」——分头练各自的成绩不受影响，这条单独记 `${id}-run`。
    */
-  function followRun(song: Song): void {
+  function followRun(song: Song, bpmOverride?: number): void {
     stop();
     saveSettings({ ...loadSettings(), songLast: song.id });
+    // 从统计页的走通明细点过来时带了那一次的速度（v0.186.0）：面板起始速度就按它。
+    const speed =
+      bpmOverride !== undefined && bpmOverride >= 40 && bpmOverride <= 200
+        ? Math.round(bpmOverride)
+        : song.bpm[0];
     const section = sections[song.id] ?? "all";
     const loopRange =
       section === "A" ? { from: 1, to: 4 } : section === "B" ? { from: 5, to: 8 } : null;
     setTarget({
       id: `${song.id}-run`,
       name: `${song.title} · 整首连弹${section === "all" ? "" : ` · ${section} 段`}`,
-      bpm: [song.bpm[0], song.bpm[0] + 24],
+      bpm: [speed, speed + 24],
       tab: songRunTab(song),
       meter: song.meter,
       ...(loopRange ? { loopRange } : {}),
@@ -355,6 +363,7 @@ export default function Songs() {
                 <button
                   type="button"
                   className="song-ran-corner"
+                  data-ran-tier={wholeRuns >= 6 ? 3 : wholeRuns >= 3 ? 2 : 1}
                   aria-label={`再走一遍「${song.title}」的整首连弹`}
                   title="点一下直接开这一首的整首连弹"
                   onClick={() => followRun(song)}

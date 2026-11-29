@@ -1871,6 +1871,24 @@ expect(
   })(),
 );
 
+expect(
+  "走通明细里的「再走一遍」够 40 高，最稳那枚圈是绿色空心，角标按走通次数变亮 (v0.186.0)",
+  (() => {
+    const again = anyDecls(".whole-again");
+    const best = anyDecls(".whole-best");
+    const tier2 = anyDecls('.song-ran-corner[data-ran-tier="2"]');
+    const tier3 = anyDecls('.song-ran-corner[data-ran-tier="3"]');
+    return (
+      again.get("min-height") === "40px" &&
+      (best.get("fill") || "") === "none" &&
+      (best.get("stroke") || "").includes("--green") &&
+      (tier2.get("background") || "").includes("88, 166, 255") &&
+      (tier3.get("background") || "").includes("88, 166, 255") &&
+      tier3.get("font-weight") === "600"
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {
   console.log(`失败：${failures.join("、")}`);
   process.exit(1);
