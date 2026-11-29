@@ -328,7 +328,7 @@ export default function Stats() {
   const [wholePickId, setWholePickId] = useState<string | null>(null);
   /** 点明细里「判过稳」那格，只看量过的几次（v0.188.0）。 */
   /** 「只看判过稳」——跨曲目的全局筛子（v0.189.0）；点任意一枚「判过稳」或上面的 chip 都能切。 */
-  const [judgeOnly, setJudgeOnly] = useState(false);
+  const [judgeOnly, setJudgeOnly] = useState(() => loadSettings().songJudgeOnly);
   /** 长按最稳那枚圈，摊开那一天的判稳细节（v0.188.0）。 */
   const [bestNote, setBestNote] = useState<{ songId: string; text: string } | null>(null);
   const bestHoldRef = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
@@ -337,7 +337,7 @@ export default function Stats() {
     if (bestNote === null) return;
     const dismiss = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof Element && target.closest(".whole-best-hit")) return;
+      if (target instanceof Element && target.closest(".whole-best-hit, .whole-best-note")) return;
       setBestNote(null);
     };
     document.addEventListener("pointerdown", dismiss, true);
@@ -1857,7 +1857,13 @@ export default function Stats() {
                     type="button"
                     className={`chip${judgeOnly ? " on" : ""}`}
                     aria-pressed={judgeOnly}
-                    onClick={() => setJudgeOnly((current) => !current)}
+                    onClick={() =>
+                      setJudgeOnly((current) => {
+                        const next = !current;
+                        saveSettings({ ...loadSettings(), songJudgeOnly: next });
+                        return next;
+                      })
+                    }
                   >
                     只看判过稳 {judgeOnlyCount} 首
                   </button>
@@ -1877,22 +1883,45 @@ export default function Stats() {
                   const first = points[0];
                   const last = points[points.length - 1];
                   // 走通里判过稳的那几次，挑标准差最小的一个（v0.186.0）
+                  // v0.191.0：把那一遍圈住的小节区间一起记下来，「再走一遍」照着同一段来
                   const bestSteady = points.reduce<{
                     index: number;
                     date: string;
                     stdevMs: number;
                     bpm: number;
+                    fromBar?: number;
+                    toBar?: number;
                   } | null>(
                     (best, point, index) => {
-                      const steady = row.runSteady.find((item) => item.date === point.date)?.stdevMs;
-                      if (steady === undefined) return best;
+                      const steadyRun = row.runSteady.find((item) => item.date === point.date);
+                      if (steadyRun === undefined) return best;
+                      const steady = steadyRun.stdevMs;
                       if (!best || steady < best.stdevMs) {
-                        return { index, date: point.date, stdevMs: steady, bpm: point.bpm };
+                        return {
+                          index,
+                          date: point.date,
+                          stdevMs: steady,
+                          bpm: point.bpm,
+                          ...(steadyRun.fromBar !== undefined && steadyRun.toBar !== undefined
+                            ? { fromBar: steadyRun.fromBar, toBar: steadyRun.toBar }
+                            : {}),
+                        };
                       }
                       return best;
                     },
                     null,
                   );
+                  // 「再走一遍」带过去的查询串：速度 + 那一遍圈住的小节（只有真的圈过才带）
+                  const bestQuery =
+                    bestSteady === null
+                      ? null
+                      : {
+                          run: row.song.id,
+                          bpm: String(bestSteady.bpm),
+                          ...(bestSteady.fromBar !== undefined && bestSteady.toBar !== undefined
+                            ? { from: String(bestSteady.fromBar), to: String(bestSteady.toBar) }
+                            : {}),
+                        };
                   const open = wholePickId === row.song.id;
                   return (
                     <li key={row.song.id}>
@@ -1964,18 +1993,14 @@ export default function Stats() {
                                   bestHoldRef.current.fired = false;
                                   return;
                                 }
-                                goTo("songs", undefined, {
-                                  run: row.song.id,
-                                  bpm: String(bestSteady.bpm),
-                                });
+                                if (bestQuery === null) return;
+                                goTo("songs", undefined, bestQuery);
                               }}
                               onKeyDown={(event) => {
                                 if (event.key === "Enter" || event.key === " ") {
                                   event.preventDefault();
-                                  goTo("songs", undefined, {
-                                    run: row.song.id,
-                                    bpm: String(bestSteady.bpm),
-                                  });
+                                  if (bestQuery === null) return;
+                                  goTo("songs", undefined, bestQuery);
                                 }
                               }}
                             >
@@ -2006,7 +2031,19 @@ export default function Stats() {
                       </div>
                       {bestNote?.songId === row.song.id && (
                         <p className="whole-best-note" role="status">
-                          {bestNote.text}
+                          <span>{bestNote.text}</span>
+                          {bestSteady !== null && (
+                            <button
+                              type="button"
+                              className="btn-quiet whole-best-again"
+                              onClick={() => {
+                                if (bestQuery === null) return;
+                                goTo("songs", undefined, bestQuery);
+                              }}
+                            >
+                              按这个速度再走一遍
+                            </button>
+                          )}
                         </p>
                       )}
                       {open && (
@@ -2034,7 +2071,13 @@ export default function Stats() {
                                       ? "这一遍没判稳；点一下只看判过稳的那几次"
                                       : "这一遍判过稳；点一下只看判过稳的那几次"
                                   }
-                                  onClick={() => setJudgeOnly((current) => !current)}
+                                  onClick={() =>
+                                    setJudgeOnly((current) => {
+                                      const next = !current;
+                                      saveSettings({ ...loadSettings(), songJudgeOnly: next });
+                                      return next;
+                                    })
+                                  }
                                 >
                                   {steady === undefined ? "没判稳" : "判过稳"}
                                 </button>

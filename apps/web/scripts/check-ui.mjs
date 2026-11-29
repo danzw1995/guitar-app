@@ -7398,6 +7398,162 @@ try {
     "(() => { const raw = JSON.parse(sessionStorage.getItem('chk34.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok'; })()",
   );
 
+  // 18ae) v0.190.0：全局筛子记得住、长按说明里能直接再走一遍、占位句会劝进
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk35.rhythm', JSON.stringify(raw));" +
+      "raw['song-star-run'] = { bestBpm: 92, sessions: 3, minutes: 9, lastAt: '2026-11-29', title: '小星星 · 整首连弹', wholeRuns: 2, wholeHistory: [{ date: '2026-11-20', bpm: 80 }, { date: '2026-11-24', bpm: 86 }, { date: '2026-11-29', bpm: 92 }], steadyHistory: [{ date: '2026-11-24', bpm: 86, stdevMs: 14.2 }, { date: '2026-11-29', bpm: 92, stdevMs: 9.5 }], history: [] };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk35.settings', JSON.stringify(settings));" +
+      "settings.songJudgeOnly = false;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1300);
+  js("(() => { document.querySelector('.whole-filter .chip')?.click(); return 'ok'; })()");
+  await sleep(300);
+  const savedOn = plain(
+    js("(() => String(JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}').songJudgeOnly))()"),
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1300);
+  const restoredOn = plain(
+    js("(() => String(document.querySelector('.whole-filter .chip')?.getAttribute('aria-pressed')))()"),
+  );
+  js("(() => { document.querySelector('.whole-row .whole-name')?.click(); return 'ok'; })()");
+  await sleep(300);
+  js(
+    "(() => {" +
+      "const hit = document.querySelector('.whole-best-hit');" +
+      "hit?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await sleep(600);
+  const againLabel = plain(
+    js("(() => String(document.querySelector('.whole-best-note .whole-best-again')?.textContent ?? '').trim())()"),
+  );
+  js("(() => { document.querySelector('.whole-best-again')?.click(); return 'ok'; })()");
+  await sleep(1500);
+  const againJump = plain(
+    js("(() => JSON.stringify({ hash: location.hash, speed: document.querySelector('.follow input[type=number]')?.value ?? '', head: document.querySelector('.follow h3')?.textContent ?? '' }))()"),
+  );
+  let noteAgainParsed = {};
+  try {
+    noteAgainParsed = JSON.parse(againJump);
+  } catch {
+    noteAgainParsed = {};
+  }
+  // 占位句：练过旋律但一首都没走通
+  js(
+    "(() => {" +
+      "sessionStorage.setItem('v190Empty', '1');" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "delete raw['song-star-run'];" +
+      "raw['song-star-melody'] = { bestBpm: 76, sessions: 2, minutes: 4, lastAt: '2026-11-29', title: '小星星 · 旋律', history: [] };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const placeholderInfo = plain(
+    js("(() => ({ legend: String(document.querySelectorAll('.song-legend').length), note: String(document.querySelector('.song-legend-note')?.textContent ?? '').trim() }))()"),
+  );
+  let notePlaceholderParsed = {};
+  try {
+    notePlaceholderParsed = JSON.parse(placeholderInfo);
+  } catch {
+    notePlaceholderParsed = {};
+  }
+  log(
+    savedOn === "true" &&
+      restoredOn === "true" &&
+      againLabel.includes("按这个速度再走一遍") &&
+      String(noteAgainParsed.hash ?? "").startsWith("#songs") &&
+      String(noteAgainParsed.speed ?? "") === "92" &&
+      notePlaceholderParsed.legend === "0" &&
+      String(notePlaceholderParsed.note ?? "").includes("整首连弹"),
+    "统计页：只看判过稳记得住、长按说明里能直接再走一遍；曲目页占位句会劝进（存 " +
+      savedOn + " · 重开 " + restoredOn + " · 说明按钮「" + againLabel + "」→ 速度 " + String(noteAgainParsed.speed ?? "") + " · 占位「" + String(notePlaceholderParsed.note ?? "").slice(0, 18) + "…」）",
+  );
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(sessionStorage.getItem('chk35.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(sessionStorage.getItem('chk35.settings') ?? 'null'); if (settings) localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "sessionStorage.removeItem('v190Empty');" +
+      "return 'ok';" +
+    "})()",
+  );
+
+  // 18af) v0.191.0：曲目页也有「只看判过稳」；「再走一遍」带上那一遍圈住的小节；占位句里的按钮直接开一首
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk36.rhythm', JSON.stringify(raw));" +
+      "raw['song-star-run'] = { bestBpm: 92, sessions: 2, minutes: 6, lastAt: '2026-11-29', title: '小星星 · 整首连弹', wholeRuns: 2, wholeHistory: [{ date: '2026-11-24', bpm: 86 }, { date: '2026-11-29', bpm: 92 }], steadyHistory: [{ date: '2026-11-29', bpm: 92, stdevMs: 9.5, fromBar: 2, toBar: 3 }], history: [] };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk36.settings', JSON.stringify(settings));" +
+      "settings.songJudgeOnly = false;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1300);
+  js("(() => { document.querySelector('.whole-row .whole-name')?.click(); return 'ok'; })()");
+  await sleep(300);
+  js("(() => { document.querySelector('.whole-best-hit')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return 'ok'; })()");
+  await sleep(1600);
+  const v191Loop = JSON.parse(
+    plain(
+      js("(() => JSON.stringify({ hash: location.hash, from: document.querySelector('.follow select[aria-label=\"循环从第几小节开始\"]')?.value ?? '', to: document.querySelector('.follow select[aria-label=\"循环到第几小节结束\"]')?.value ?? '', head: document.querySelector('.follow h3')?.textContent ?? '' }))()"),
+    ),
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const v191Chip = plain(
+    js("(() => String([...document.querySelectorAll('.song-filter .chip')].map((node) => node.textContent?.trim() ?? '').find((text) => text.startsWith('只看判过稳')) ?? ''))()"),
+  );
+  js("(() => { [...document.querySelectorAll('.song-filter .chip')].find((node) => (node.textContent ?? '').startsWith('只看判过稳'))?.click(); return 'ok'; })()");
+  await sleep(500);
+  const v191Cards = plain(js("(() => String(document.querySelectorAll('.song-card').length))()"));
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "delete raw['song-star-run'];" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  js("(() => { document.querySelector('.song-legend-go')?.click(); return 'ok'; })()");
+  await sleep(1500);
+  const v191Go = plain(js("(() => String(document.querySelector('.follow h3')?.textContent ?? ''))()"));
+  log(
+    v191Loop.from === "2" &&
+      v191Loop.to === "3" &&
+      String(v191Loop.head).includes("整首连弹") &&
+      v191Chip.includes("只看判过稳 1") &&
+      v191Cards === "1" &&
+      v191Go.includes("整首连弹"),
+    "曲目页：只看判过稳能筛；「再走一遍」带上那一遍圈住的小节；占位句按钮直接开一首（圈住 " +
+      String(v191Loop.from) + "–" + String(v191Loop.to) + " · chip「" + v191Chip + "」· 筛出 " + v191Cards + " 张 · 占位按钮「" + v191Go + "」）",
+  );
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(sessionStorage.getItem('chk36.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw));" +
+      "const settings = JSON.parse(sessionStorage.getItem('chk36.settings') ?? 'null'); if (settings) localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

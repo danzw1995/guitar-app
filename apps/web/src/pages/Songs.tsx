@@ -97,24 +97,31 @@ export default function Songs() {
               : tone === "strum"
                 ? { text: "还差旋律", tone: "half" as const }
                 : { text: "还没练过", tone: "none" as const };
-        return { song, melodyId, strumId, melodyBest, strumBest, tone, badge, wholeRuns: records[`${song.id}-run`]?.wholeRuns ?? 0, wholeHistory: records[`${song.id}-run`]?.wholeHistory ?? [] };
+        return { song, melodyId, strumId, melodyBest, strumBest, tone, badge, wholeRuns: records[`${song.id}-run`]?.wholeRuns ?? 0, wholeHistory: records[`${song.id}-run`]?.wholeHistory ?? [], runJudged: (records[`${song.id}-run`]?.steadyHistory?.length ?? 0) > 0 };
       }),
     [records],
   );
   const [wholeOnly, setWholeOnly] = useState(false);
   const [sortByWhole, setSortByWhole] = useState(() => loadSettings().songSortWhole);
+  /** 「只看判过稳」跟统计页共用 `Settings.songJudgeOnly`（v0.191.0）：两页看到的是同一批曲子。 */
+  const [judgeOnly, setJudgeOnly] = useState(() => loadSettings().songJudgeOnly);
   /**
    * 走通筛选 + 排序（v0.181.0）：整套过一遍才是「整首」，所以它单独一层筛子，
    * 跟「还差伴奏」这类进度筛子叠加使用（先按进度筛，再挑走过整首的）。
    */
+  /** 练过旋律或伴奏的曲目有几首（v0.190.0）：一首都没走通时用来换占位句。 */
+  const touchedCount = songRows.filter((row) => row.melodyBest > 0 || row.strumBest > 0).length;
   const shownRows = (() => {
     const byTone = filter === "all" ? songRows : songRows.filter((row) => row.tone === filter);
     const byWhole = wholeOnly ? byTone.filter((row) => row.wholeRuns > 0) : byTone;
+    // 「只看判过稳」（v0.191.0）：跟统计页共用同一枚设置，筛的是「整首连弹判过稳」的曲子
+    const byJudge = judgeOnly ? byWhole.filter((row) => row.runJudged) : byWhole;
     return sortByWhole
-      ? [...byWhole].sort((a, b) => b.wholeRuns - a.wholeRuns || b.song.no - a.song.no)
-      : byWhole;
+      ? [...byJudge].sort((a, b) => b.wholeRuns - a.wholeRuns || b.song.no - a.song.no)
+      : byJudge;
   })();
   const wholeRunCount = songRows.filter((row) => row.wholeRuns > 0).length;
+  const judgedCount = songRows.filter((row) => row.runJudged).length;
 
   // 进来先滚到上次看的那首（v0.180.0）：六张卡一屏放不下，回来还得自己找一遍。
   // 带 `run=<曲目 id>` 时（v0.183.0，从统计页「走通最多」点过来）直接开那一首的整首连弹。
@@ -124,11 +131,22 @@ export default function Songs() {
     const runBpmRaw = Number(route?.query.bpm);
     const runBpm =
       Number.isInteger(runBpmRaw) && runBpmRaw >= 40 && runBpmRaw <= 200 ? runBpmRaw : undefined;
+    // 那一遍圈住的小节（v0.191.0）：统计页的「再走一遍」会一起带过来，照着同一段圈
+    const runFromRaw = Number(route?.query.from);
+    const runToRaw = Number(route?.query.to);
+    const runRange =
+      Number.isInteger(runFromRaw) &&
+      Number.isInteger(runToRaw) &&
+      runFromRaw >= 1 &&
+      runToRaw >= runFromRaw &&
+      runToRaw <= 8
+        ? { from: runFromRaw, to: runToRaw }
+        : undefined;
     if (runId) {
       const song = SONGS.find((item) => item.id === runId);
       window.history.replaceState(null, "", "#songs");
       if (song) {
-        followRun(song, runBpm);
+        followRun(song, runBpm, runRange);
         return;
       }
     }
@@ -261,7 +279,7 @@ export default function Songs() {
    * 整首连弹（v0.179.0）：前四小节弹旋律、后四小节扫弦，接成一条八小节的谱。
    * 一次判稳量的是「两条合起来」——分头练各自的成绩不受影响，这条单独记 `${id}-run`。
    */
-  function followRun(song: Song, bpmOverride?: number): void {
+  function followRun(song: Song, bpmOverride?: number, picked?: { from: number; to: number }): void {
     stop();
     saveSettings({ ...loadSettings(), songLast: song.id });
     // 从统计页的走通明细点过来时带了那一次的速度（v0.186.0）：面板起始速度就按它。
@@ -270,8 +288,15 @@ export default function Songs() {
         ? Math.round(bpmOverride)
         : song.bpm[0];
     const section = sections[song.id] ?? "all";
+    // 统计页的「再走一遍」会把那一遍圈住的小节一起带过来（v0.191.0），优先照它圈。
     const loopRange =
-      section === "A" ? { from: 1, to: 4 } : section === "B" ? { from: 5, to: 8 } : null;
+      picked !== undefined
+        ? picked
+        : section === "A"
+          ? { from: 1, to: 4 }
+          : section === "B"
+            ? { from: 5, to: 8 }
+            : null;
     setTarget({
       id: `${song.id}-run`,
       name: `${song.title} · 整首连弹${section === "all" ? "" : ` · ${section} 段`}`,
@@ -281,6 +306,12 @@ export default function Songs() {
       ...(loopRange ? { loopRange } : {}),
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /** 占位句里的「去走一首」（v0.191.0）：挑第一首还没走通过的整首连弹，全走通过就挑第一首。 */
+  function startFirstRun(): void {
+    const next = songRows.find((row) => row.wholeRuns === 0) ?? songRows[0];
+    if (next !== undefined) followRun(next.song);
   }
 
   return (
@@ -317,7 +348,16 @@ export default function Songs() {
         <span>6 次以上</span>
       </p>
       ) : (
-        <p className="song-legend-note">走过整首之后，这里会说明右上角那枚标签的颜色。</p>
+        <p className="song-legend-note">
+          <span>
+            {touchedCount > 0
+              ? `已经练过 ${touchedCount} 首的旋律或伴奏；把一首「整首连弹」从头走到尾，右上角就会亮起「走过整首」。`
+              : "走过整首之后，这里会说明右上角那枚标签的颜色。"}
+          </span>
+          <button type="button" className="btn-quiet song-legend-go" onClick={startFirstRun}>
+            去走一首 →
+          </button>
+        </p>
       )}
 
       {/* 只看某一类（v0.178.0）：练到哪了这件事，一眼就该看得出还差哪几首 */}
@@ -368,6 +408,24 @@ export default function Songs() {
         >
           按走通次数排
         </button>
+        {/* 判过稳（v0.191.0）：和统计页共用一枚设置，筛的是「整首连弹判过稳」的曲子 */}
+        {judgedCount > 0 && (
+          <button
+            type="button"
+            className={`chip${judgeOnly ? " on" : ""}`}
+            aria-pressed={judgeOnly}
+            aria-label="只看判过稳的曲目"
+            onClick={() =>
+              setJudgeOnly((value) => {
+                const next = !value;
+                saveSettings({ ...loadSettings(), songJudgeOnly: next });
+                return next;
+              })
+            }
+          >
+            只看判过稳 {judgedCount}
+          </button>
+        )}
       </div>
 
       <div className="song-grid">
@@ -513,7 +571,9 @@ export default function Songs() {
 
       {shownRows.length === 0 && (
         <p className="song-empty" role="status">
-          这一类现在没有——换一个筛子看看。
+          {judgeOnly
+            ? "判过稳的是整首连弹——先在跟练里勾上「录下来自动判稳」，从头走一遍。"
+            : "这一类现在没有——换一个筛子看看。"}
         </p>
       )}
 

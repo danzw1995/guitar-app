@@ -1937,6 +1937,35 @@ expect(
   })(),
 );
 
+expect(
+  "长按说明里那枚「按这个速度再走一遍」够 40 高，说明本身排成一行能折行 (v0.190.0)",
+  (() => {
+    const note = anyDecls(".whole-best-note");
+    const again = anyDecls(".whole-best-again");
+    return (
+      (note.get("display") || "") === "flex" &&
+      (note.get("flex-wrap") || "") === "wrap" &&
+      Number.parseInt(again.get("min-height") || "0", 10) >= 40 &&
+      (again.get("color") || "").includes("accent")
+    );
+  })(),
+);
+
+// 占位句里的「去走一首」够 40 高，整句能折行（v0.191.0）
+expect(
+  "占位句里的「去走一首」够 40 高，整句能折行 (v0.191.0)",
+  (() => {
+    const note = anyDecls(".song-legend-note");
+    const go = anyDecls(".song-legend-go");
+    return (
+      (note.get("display") || "") === "flex" &&
+      (note.get("flex-wrap") || "") === "wrap" &&
+      Number.parseInt(go.get("min-height") || "0", 10) >= 40 &&
+      (go.get("color") || "").includes("accent")
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {
   console.log(`失败：${failures.join("、")}`);
   process.exit(1);

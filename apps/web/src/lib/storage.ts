@@ -82,6 +82,8 @@ export interface Settings {
   songLast: string;
   /** 曲目页按走通次数排（v0.182.0）：下次进来还是这个顺序。 */
   songSortWhole: boolean;
+  /** 「走通速度」那块只看判过稳的（v0.190.0）。 */
+  songJudgeOnly: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -107,6 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
   songFilter: "all",
   songLast: "",
   songSortWhole: false,
+  songJudgeOnly: false,
 };
 
 function readJson(key: string): unknown {
@@ -702,6 +705,7 @@ export function loadSettings(): Settings {
   const songLast =
     typeof songLastRaw === "string" && /^[a-z0-9-]{1,40}$/.test(songLastRaw) ? songLastRaw : "";
   const songSortWhole = v.songSortWhole === true;
+  const songJudgeOnly = v.songJudgeOnly === true;
 
   return {
     strictSpelling: v.strictSpelling === true,
@@ -726,6 +730,7 @@ export function loadSettings(): Settings {
     songFilter,
     songLast,
     songSortWhole,
+    songJudgeOnly,
   };
 }
 
@@ -753,6 +758,7 @@ export function saveSettings(settings: Settings): void {
     songFilter: settings.songFilter,
     songLast: settings.songLast,
     songSortWhole: settings.songSortWhole,
+    songJudgeOnly: settings.songJudgeOnly,
   });
 }
 

@@ -7296,6 +7296,10 @@ button.steady-best-tag:hover {
 }
 .whole-best-note {
   grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
   margin: 2px 0 6px;
   color: var(--accent);
   font-size: 12px;
@@ -7311,9 +7315,20 @@ button.steady-best-tag:hover {
   font-size: 12px;
 }
 .song-legend-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   margin: 0 0 10px;
   color: var(--muted);
   font-size: 12px;
+}
+.song-legend-go {
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
 }
 .whole-filter {
   margin: 0 0 8px;
@@ -7461,3 +7476,11 @@ button.steady-best-tag:hover {
   font-size: 12px;
 }
 
+
+.whole-best-again {
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
