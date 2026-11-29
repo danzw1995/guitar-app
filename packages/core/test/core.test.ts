@@ -189,6 +189,7 @@ import {
   pushBpmPoint,
   noteJudge,
   sparklineOf,
+  segmentPaceOf,
   regressedIds,
   lastPracticed,
   dueDaysOf,
@@ -4045,6 +4046,49 @@ test("曲目库：六首都是八小节，旋律填满、把位在 1–3 弦 0�
       `${song.title} 的伴奏每个音都该带扫弦方向`,
     );
   }
+});
+
+test("圈着练的段：最近一次多快、比上一次快了多少 (v0.194.0)", () => {
+  const points = [
+    { date: "2026-11-10", bpm: 60, stdevMs: 20, fromBar: 2, toBar: 3 },
+    { date: "2026-11-16", bpm: 72, stdevMs: 12, fromBar: 2, toBar: 3 },
+    { date: "2026-11-20", bpm: 84, stdevMs: 9, fromBar: 2, toBar: 3 },
+    // 整首从头走一遍的不带区间，不该混进「只练第 2–3 小节」的对比里
+    { date: "2026-11-22", bpm: 96, stdevMs: 8 },
+    // 别的小节区间也不该混进来
+    { date: "2026-11-23", bpm: 100, stdevMs: 8, fromBar: 4, toBar: 5 },
+  ];
+  const pace = segmentPaceOf(points, 2, 3);
+  assert.ok(pace !== null);
+  assert.equal(pace.bpm, 84, "最近一次是 84 BPM");
+  assert.equal(pace.date, "2026-11-20", "日期跟着最近那条");
+  assert.equal(pace.delta, 12, "84 比上一次的 72 快 12");
+
+  // 慢下来也是同样的写法（负数）
+  const slower = segmentPaceOf(
+    [
+      { date: "2026-11-10", bpm: 90, fromBar: 1, toBar: 2 },
+      { date: "2026-11-11", bpm: 80, fromBar: 1, toBar: 2 },
+    ],
+    1,
+    2,
+  );
+  assert.equal(slower?.delta, -10, "80 比 90 慢 10");
+
+  // 只练过一次：没有可比的，delta 是 null
+  assert.equal(segmentPaceOf([{ date: "2026-11-10", bpm: 70, fromBar: 1, toBar: 2 }], 1, 2)?.delta, null);
+  // 这段没练过（以及传空数组）都返回 null
+  assert.equal(segmentPaceOf(points, 6, 7), null);
+  assert.equal(segmentPaceOf(undefined, 2, 3), null);
+  // 坏数据（BPM 不是正数、日期空）跳过
+  const dirty = [
+    { date: "", bpm: 70, fromBar: 1, toBar: 2 },
+    { date: "2026-11-10", bpm: 0, fromBar: 1, toBar: 2 },
+    { date: "2026-11-11", bpm: 66, fromBar: 1, toBar: 2 },
+    { date: "2026-11-12", bpm: 70, fromBar: 1, toBar: 2 },
+  ];
+  assert.equal(segmentPaceOf(dirty, 1, 2)?.bpm, 70);
+  assert.equal(segmentPaceOf(dirty, 1, 2)?.delta, 4);
 });
 
 test("整首连弹：前四小节取旋律、后四小节取扫弦，接成一条八小节的谱 (v0.179.0)", () => {

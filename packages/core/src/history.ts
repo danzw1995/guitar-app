@@ -64,6 +64,46 @@ export function pushBpmPoint(
   return list.length > cap ? list.slice(list.length - cap) : list;
 }
 
+/** 圈着练的那一段，最近一次的速度和跟上一回的差（v0.194.0）。 */
+export interface SegmentPace {
+  /** 最近一次练到多少 BPM。 */
+  bpm: number;
+  /** 最近一次是哪天（`YYYY-MM-DD`）。 */
+  date: string;
+  /** 比上一次快多少（负数是慢了）；只练过一次时是 `null`——没有可比的。 */
+  delta: number | null;
+}
+
+/**
+ * 某个小节区间（`fromBar`/`toBar`）的速度对比（v0.194.0）。
+ *
+ * 只认带区间的那几次判稳记录：整首从头走一遍不记区间，跟「只练第 2–3 小节」
+ * 不是一回事。同一天练了两次就取最后一条（排序稳定，后写的在后）。
+ */
+export function segmentPaceOf<
+  Point extends { date: string; bpm: number; fromBar?: number; toBar?: number },
+>(points: Point[] | undefined, from: number, to: number): SegmentPace | null {
+  const list = (points ?? []).filter(
+    (point) =>
+      point.fromBar === from &&
+      point.toBar === to &&
+      typeof point.date === "string" &&
+      point.date.length > 0 &&
+      Number.isFinite(point.bpm) &&
+      point.bpm > 0,
+  );
+  if (list.length === 0) return null;
+
+  const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+  const last = sorted[sorted.length - 1];
+  const before = sorted.length > 1 ? sorted[sorted.length - 2] : null;
+  return {
+    bpm: Math.round(last.bpm),
+    date: last.date,
+    delta: before === null ? null : Math.round(last.bpm - before.bpm),
+  };
+}
+
 export interface Spark {
   /** 折线的 SVG `d`。 */
   d: string;

@@ -11,6 +11,7 @@ import {
   lastNDays,
   practiceStats,
   PROGRESSIONS,
+  segmentPaceOf,
   SONGS,
   sparklineOf,
   stageOf,
@@ -27,7 +28,8 @@ import {
   type EarKind,
 } from "@guitar/core";
 import { LEVELS, LEVEL_IDS, MAX_TOTAL_STARS } from "../lib/levels";
-import { loadChords, loadDaily, loadEar, loadGoals, loadPauses, loadPractice, loadProgress, loadRhythm, loadSettings, loadSkips, removePause, saveGoals, savePauses, saveSettings, skipsOf, type DailyMap } from "../lib/storage";
+import { loadChords, loadDaily, loadEar, loadGoals, loadPauses, loadPractice, loadProgress, loadRhythm, loadSettings, loadSkips, removePause, saveGoals, savePauses, saveSettings, skipsOf, type DailyMap, type SegPoint } from "../lib/storage";
+import { dropSegment, restoreSegment, type DroppedSegment } from "../lib/segments";
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
@@ -304,7 +306,11 @@ export default function Stats() {
 
   // 节奏页的跟练成绩：每条练习最快练到多少 BPM、练过几次、上次是哪天。
   // 练习页的跟练用 `p:` 前缀存在同一张表里，这里只数节奏页那 103 条。
-  const rhythm = loadRhythm();
+  // v0.194.0：划掉一段之后要重读一遍存储（`segBump`），这一块才跟着少一行。
+  const [segBump, setSegBump] = useState(0);
+  /** 划掉的那一段（v0.194.0）：撤销要把整条记录原样放回去，所以存整个 DroppedSegment。 */
+  const [segUndo, setSegUndo] = useState<DroppedSegment | null>(null);
+  const rhythm = useMemo(() => loadRhythm(), [segBump]);
   const rhythmItems = Object.entries(rhythm).filter(([id]) => !id.startsWith("p:"));
   // 只跟「稳不稳」进来过的那条也会留记录（v0.142.0），没跟练过就不算一条
   const practiceFollows = Object.keys(rhythm).filter(
@@ -420,13 +426,22 @@ export default function Stats() {
   const shownSongRows = songSortRan
     ? [...songTop].sort((a, b) => b.wholeRuns - a.wholeRuns || b.best - a.best)
     : songTop;
-  /** 最常圈着练的几段（v0.193.0）：按次数排，一样多取更近的；只列前五条。 */
-  const songSegRows = songRows
-    .flatMap((row) => row.segHistory.map((seg) => ({ song: row.song, seg })))
-    .sort(
-      (a, b) =>
-        (b.seg.times ?? 1) - (a.seg.times ?? 1) || b.seg.at.localeCompare(a.seg.at),
-    )
+  /**
+   * 最常圈着练的几段（v0.193.0）：按次数排，一样多取更近的。
+   * v0.194.0：按曲目分组——六首混在一起，看不出「哪一首的哪一段」最该练；
+   * 每组最多三段、最多五首，免得这一块比整页还长。
+   */
+  const songSegGroups = songRows
+    .map((row) => {
+      const rows = [...row.segHistory]
+        .sort((a, b) => (b.times ?? 1) - (a.times ?? 1) || b.at.localeCompare(a.at))
+        .slice(0, 3)
+        .map((seg) => ({ seg, pace: segmentPaceOf(row.runSteady, seg.from, seg.to) }));
+      const total = row.segHistory.reduce((sum, seg) => sum + (seg.times ?? 1), 0);
+      return { song: row.song, rows, total };
+    })
+    .filter((group) => group.rows.length > 0)
+    .sort((a, b) => b.total - a.total || b.rows[0].seg.at.localeCompare(a.rows[0].seg.at))
     .slice(0, 5);
 
   // 和弦转换：四组进行各自练到多快（`guitar.chords.v1`，v0.59.0 起）
@@ -1881,37 +1896,87 @@ export default function Stats() {
               </li>
             ))}
           </ul>
-          {songSegRows.length > 0 && (
+          {songSegGroups.length > 0 && (
             <>
               <h3 className="stat-sub">
                 最常练的小段
-                <span className="stat-sub-note">圈着练的那几段，按次数排（v0.193.0）</span>
+                <span className="stat-sub-note">按曲目分开、按次数排；点一段就圈回去（v0.194.0）</span>
               </h3>
-              <ul className="song-seg-list" data-song-segs="">
-                {songSegRows.map((item) => (
-                  <li key={`${item.song.id}-${item.seg.from}-${item.seg.to}`}>
-                    <button
-                      type="button"
-                      className="song-seg-row"
-                      title="点一下：按这一段圈回去，再走一遍"
-                      onClick={() =>
-                        goTo("songs", undefined, {
-                          run: item.song.id,
-                          from: String(item.seg.from),
-                          to: String(item.seg.to),
-                        })
-                      }
-                    >
-                      <span>{item.song.title}</span>
-                      <span className="muted">
-                        第 {item.seg.from === item.seg.to ? item.seg.from : `${item.seg.from}–${item.seg.to}`} 小节
-                        {" · "}
-                        {item.seg.times ?? 1} 次 · {item.seg.at.slice(5)}
-                      </span>
-                    </button>
-                  </li>
+              <div className="song-seg-groups" data-song-segs="">
+                {songSegGroups.map((group) => (
+                  <section className="song-seg-group" key={group.song.id}>
+                    <h4 className="song-seg-song">
+                      {group.song.title}
+                      <span className="muted"> · 圈着练过 {group.total} 次</span>
+                    </h4>
+                    <ul className="song-seg-list">
+                      {group.rows.map((item) => {
+                        const range =
+                          item.seg.from === item.seg.to
+                            ? item.seg.from
+                            : `${item.seg.from}–${item.seg.to}`;
+                        const pace = item.pace;
+                        return (
+                          <li
+                            className="song-seg-item"
+                            key={`${group.song.id}-${item.seg.from}-${item.seg.to}`}
+                          >
+                            <button
+                              type="button"
+                              className="song-seg-row"
+                              title="点一下：按这一段圈回去，再走一遍"
+                              onClick={() =>
+                                goTo("songs", undefined, {
+                                  run: group.song.id,
+                                  from: String(item.seg.from),
+                                  to: String(item.seg.to),
+                                })
+                              }
+                            >
+                              <span>第 {range} 小节</span>
+                              <span className="muted">
+                                {item.seg.times ?? 1} 次 · {item.seg.at.slice(5)}
+                              </span>
+                              {pace !== null && (
+                                <span className="song-seg-pace">
+                                  {pace.bpm} BPM
+                                  {pace.delta === null
+                                    ? ""
+                                    : pace.delta > 0
+                                      ? `（比上次快 ${pace.delta}）`
+                                      : pace.delta < 0
+                                        ? `（比上次慢 ${Math.abs(pace.delta)}）`
+                                        : "（跟上次一样快）"}
+                                </span>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              className="song-seg-drop"
+                              aria-label={`不再列「${group.song.title} 第 ${range} 小节」这一段`}
+                              title="划掉这段：不再进这张列表（能撤销）"
+                              onClick={() => {
+                                // 记录存在 `${song.id}-run` 这条上（整首连弹），不是 song.id
+                                const dropped = dropSegment(
+                                  `${group.song.id}-run`,
+                                  group.song.title,
+                                  item.seg.from,
+                                  item.seg.to,
+                                );
+                                if (dropped === null) return;
+                                setSegUndo(dropped);
+                                setSegBump((value) => value + 1);
+                              }}
+                            >
+                              ×
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
+              </div>
             </>
           )}
           {wholeCurves.length > 0 && (
@@ -3446,6 +3511,20 @@ export default function Stats() {
             setSteadyBump((value) => value + 1);
           }}
           onClose={() => setSteadyUndo(null)}
+        />
+      )}
+
+      {segUndo && (
+        <UndoToast
+          message={`划掉了「${segUndo.title} 第 ${
+            segUndo.from === segUndo.to ? segUndo.from : `${segUndo.from}–${segUndo.to}`
+          } 小节」这一段`}
+          onUndo={() => {
+            restoreSegment(segUndo);
+            setSegUndo(null);
+            setSegBump((value) => value + 1);
+          }}
+          onClose={() => setSegUndo(null)}
         />
       )}
 

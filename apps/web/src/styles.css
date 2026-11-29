@@ -7450,10 +7450,69 @@ button.steady-best-tag:hover {
 }
 
 /* 统计页「最常练的小段」（v0.193.0）：一行一段，整行能点 */
+/* v0.194.0：按曲目分组，每行右边多一枚「划掉这段」 */
+.song-seg-groups {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.song-seg-group {
+  display: grid;
+  gap: 6px;
+}
+
+.song-seg-song {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.song-seg-item {
+  position: relative;
+}
+
+.song-seg-pace {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.song-seg-drop {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.song-seg-drop:hover,
+.song-seg-drop:focus-visible {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.song-seg-drop:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 .song-seg-list {
   display: grid;
   gap: 6px;
-  margin: 0 0 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -7465,7 +7524,7 @@ button.steady-best-tag:hover {
   gap: 4px 10px;
   width: 100%;
   min-height: 40px;
-  padding: 8px 10px;
+  padding: 8px 46px 8px 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel-2);

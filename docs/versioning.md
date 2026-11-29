@@ -19,7 +19,7 @@ SemVer：`MAJOR.MINOR.PATCH`
 | `packages/core` | 独立 | 只在自己的 API 变化时动；新增导出算 MINOR |
 | `plugins/dsh-guitar` | 独立 | 同上；插件与产品发版节奏不同，改插件才动 |
 
-当前：产品 `0.193.0`，core `0.66.0`，插件 `0.5.1`（v0.19.0 给 core 加了 `strumTab`（按音位排谱），算 MINOR；
+当前：产品 `0.194.0`，core `0.67.0`，插件 `0.5.1`（v0.19.0 给 core 加了 `strumTab`（按音位排谱），算 MINOR；
 v0.19.6 只是排版与记法，core 不动；v0.20.0 换渲染器、core 只多了一个 `alphatex.ts`（新导出 `tabToAlphaTex` 等），
 按「新增导出算 MINOR」本该升到 0.16.0，但 alphaTex 只是渲染适配层、不属于乐理 API，这次按 PATCH 处理；
 v0.21.2 给 `TabNote` 加了 `ghost`（弦不弹、谱上画 x），向下兼容，core 升到 `0.16.0`；
@@ -468,3 +468,5 @@ v0.191.0 只动前端（core 仍 0.66.0）：曲目页的「只看判过稳」�
 只动前端：RhythmRecord 多了 segHistory（加载时清洗，旧数据照常读），备份多合一次段历史；core 仍 0.66.0。
 
 只动前端：SegPoint 多了 times（加载时归一，旧数据按 1），备份合并同一段取较大次数；core 仍 0.66.0。
+
+统计页「最常练的小段」分成按曲目的小组、每段带上速度对比（core 的 segmentPaceOf），并支持划掉一段 + 撤销。core 新增 segmentPaceOf 导出（MINOR）。

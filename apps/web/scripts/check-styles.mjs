@@ -1979,6 +1979,27 @@ expect(
   })(),
 );
 
+// 统计页「最常练的小段」按曲目分组：曲目名小一号，「划掉」那枚是 40×40 的按钮（v0.194.0）
+expect(
+  "统计页「最常练的小段」按曲目分组，右边的「划掉」够大、不压住文字 (v0.194.0)",
+  (() => {
+    const groups = anyDecls(".song-seg-groups");
+    const song = anyDecls(".song-seg-song");
+    const drop = anyDecls(".song-seg-drop");
+    const item = anyDecls(".song-seg-item");
+    const row = anyDecls(".song-seg-row");
+    return (
+      (groups.get("display") || "") === "grid" &&
+      Number.parseInt(song.get("font-size") || "0", 10) <= 12 &&
+      (drop.get("position") || "") === "absolute" &&
+      Number.parseInt(drop.get("width") || "0", 10) >= 40 &&
+      Number.parseInt(drop.get("height") || "0", 10) >= 40 &&
+      (item.get("position") || "") === "relative" &&
+      (row.get("padding") || "").includes("46px")
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

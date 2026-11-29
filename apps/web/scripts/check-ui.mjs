@@ -2723,7 +2723,7 @@ try {
       "(() => { const pad = (n) => String(n).padStart(2, '0'); const d = new Date(); const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; const record = { 'p:extra-z': { bestBpm: 90, sessions: 1, minutes: 12, lastAt: today, title: '单弦爬格子（1-2-3-4）', hardest: { bar: 1, degree: 1, name: 'C', count: 1 } }, 'pattern-h9': { bestBpm: 120, sessions: 2, minutes: 4, lastAt: today, hardest: { bar: 2, degree: 6, name: 'Am', count: 9 } }, 's0-crawl': { bestBpm: 80, sessions: 1, minutes: 2, lastAt: today, hardest: { bar: 1, degree: 5, name: 'G', count: 5 } } }; localStorage.setItem('guitar.rhythm.v1', JSON.stringify(record)); delete localStorage['guitar.plan.v1']; localStorage.removeItem('guitar.plan.v1'); return 'ok'; })()",
     ),
   ).replace(/^"|"$/g, "");
-  ab(["open", `${URL}#stats`]);
+  ab(["open", `${URL}?r=${Date.now()}#stats`]);
   await sleep(1000);
   const filterInfo = String(
     js(
@@ -7712,7 +7712,7 @@ try {
   await sleep(1500);
   const v193Stats = JSON.parse(
     plain(
-      js("(() => { const rows = [...document.querySelectorAll('.song-seg-list .song-seg-row')]; return JSON.stringify({ count: rows.length, first: rows[0]?.textContent?.replace(/\\s+/g, ' ').trim() ?? '' }); })()"),
+      js("(() => { const rows = [...document.querySelectorAll('.song-seg-list .song-seg-row')]; return JSON.stringify({ count: rows.length, group: document.querySelector('.song-seg-song')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', first: rows[0]?.textContent?.replace(/\\s+/g, ' ').trim() ?? '' }); })()"),
     ),
   );
   js("(() => { document.querySelector('.song-seg-list .song-seg-row')?.click(); return 'ok'; })()");
@@ -7772,8 +7772,9 @@ try {
       v193Loop.from === "2" &&
       v193Loop.to === "3" &&
       v193Stats.count >= 1 &&
-      v193Stats.first.includes("小星星") &&
-      v193Stats.first.includes("第 2–3 小节 · 4 次") &&
+      v193Stats.group.includes("小星星") &&
+      v193Stats.first.includes("第 2–3 小节") &&
+      v193Stats.first.includes("4 次 · 11-28") &&
       String(v193Jump.hash).includes("#songs") &&
       v193Jump.from === "2" &&
       v193Jump.to === "3" &&
@@ -7782,6 +7783,72 @@ try {
       v193Clear.cards > 0,
     "曲目页与统计页：按「练得最多」挑一段、点一下圈回去；空态走一首后自动关筛子（卡上「" +
       v193Seg.text + "」· 圈住 " + v193Loop.from + "–" + v193Loop.to + " · 统计行「" + v193Stats.first + "」· 跳到 " + v193Jump.hash + " · 关筛 " + String(v193Clear.judgeOnly) + "）",
+  );
+
+  // 18aj) v0.194.0：最常练的小段按曲目分开、带上这段最近的速度；能划掉一段并撤销
+  js(
+    "(() => {" +
+      "sessionStorage.setItem('chk42.rhythm', localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk42.settings', localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify({" +
+        "'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: '2026-11-28', title: '小星星 · 整首连弹', wholeRuns: 2, wholeHistory: [{ date: '2026-11-28', bpm: 92 }], steadyHistory: [{ date: '2026-11-20', bpm: 84, stdevMs: 12, fromBar: 2, toBar: 3 }, { date: '2026-11-28', bpm: 92, stdevMs: 9, fromBar: 2, toBar: 3 }], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25', times: 1 }, { from: 2, to: 3, at: '2026-11-28', times: 4 }], history: [] }," +
+        "'song-joy-run': { bestBpm: 80, sessions: 2, minutes: 6, lastAt: '2026-11-27', title: '欢乐颂 · 整首连弹', wholeRuns: 0, wholeHistory: [], steadyHistory: [], seg: { from: 5, to: 6 }, segHistory: [{ from: 5, to: 6, at: '2026-11-27', times: 2 }], history: [] }" +
+      "}));" +
+      "const settings = JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}');" +
+      "settings.songJudgeOnly = false;" +
+      "localStorage.setItem('guitar.settings.v1', JSON.stringify(settings));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1500);
+  const v194Groups = JSON.parse(
+    plain(
+      js("(() => { const groups = [...document.querySelectorAll('.song-seg-group')]; const rows = [...document.querySelectorAll('.song-seg-item')]; return JSON.stringify({ groups: groups.length, rows: rows.length, titles: groups.map((node) => node.querySelector('.song-seg-song')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''), first: groups[0]?.querySelector('.song-seg-row')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', pace: groups[0]?.querySelector('.song-seg-pace')?.textContent?.trim() ?? '' }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-group .song-seg-drop')?.click(); return 'ok'; })()");
+  await sleep(600);
+  const v194Drop = JSON.parse(
+    plain(
+      js("(() => { const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}'); const rec = raw['song-star-run'] ?? {}; return JSON.stringify({ rows: document.querySelectorAll('.song-seg-item').length, history: (rec.segHistory ?? []).length, seg: rec.seg === undefined ? 'none' : 'stays', toast: document.querySelector('.undo-toast-text')?.textContent?.trim() ?? '' }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.undo-toast-btn')?.click(); return 'ok'; })()");
+  await sleep(700);
+  const v194Undo = JSON.parse(
+    plain(
+      js("(() => { const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}'); const rec = raw['song-star-run'] ?? {}; return JSON.stringify({ rows: document.querySelectorAll('.song-seg-item').length, history: (rec.segHistory ?? []).length, seg: rec.seg?.from ?? 0, toast: document.querySelectorAll('.undo-toast').length }); })()"),
+    ),
+  );
+  js(
+    "(() => {" +
+      "localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk42.rhythm') ?? '{}');" +
+      "localStorage.setItem('guitar.settings.v1', sessionStorage.getItem('chk42.settings') ?? '{}');" +
+      "return 'ok';" +
+    "})()",
+  );
+  log(
+    v194Groups.groups === 2 &&
+      v194Groups.rows === 3 &&
+      v194Groups.titles[0].includes("小星星") &&
+      v194Groups.titles[0].includes("圈着练过 5 次") &&
+      v194Groups.titles[1].includes("欢乐颂") &&
+      v194Groups.first.includes("第 2–3 小节") &&
+      v194Groups.first.includes("4 次 · 11-28") &&
+      v194Groups.pace.includes("92 BPM（比上次快 8）") &&
+      v194Drop.rows === 2 &&
+      v194Drop.history === 1 &&
+      v194Drop.seg === "none" &&
+      v194Drop.toast.includes("划掉了「小星星 第 2–3 小节」") &&
+      v194Undo.rows === 3 &&
+      v194Undo.history === 2 &&
+      v194Undo.seg === 2 &&
+      v194Undo.toast === 0,
+    "统计页：「最常练的小段」按曲目分开、带上这段快了多少；划掉一段能撤销（分组「" +
+      JSON.stringify(v194Groups) + "」· 划掉后 " +
+      String(v194Drop.rows) + " 行 / 段历史 " + String(v194Drop.history) + " / seg " + String(v194Drop.seg) + " / 提示「" + v194Drop.toast + "」· 撤销后 " +
+      String(v194Undo.rows) + " 行 / " + String(v194Undo.history) + " 段 / seg " + String(v194Undo.seg) + "）",
   );
 
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
