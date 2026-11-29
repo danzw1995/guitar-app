@@ -300,7 +300,7 @@ export default function Songs() {
 
       {/* 角标颜色说明（v0.187.0）：右上角那枚蓝标签的深浅按走通次数分三档。
           一次都没走通过的时候不显示——它是颜色说明，不是进度（v0.188.0）。 */}
-      {songRows.some((row) => row.wholeRuns > 0) && (
+      {songRows.some((row) => row.wholeRuns > 0) ? (
       <p className="song-legend" aria-label="角标颜色说明">
         <span className="song-legend-label">右上角那枚标签：</span>
         <span className="song-legend-chip" data-ran-tier={1} aria-hidden="true">
@@ -316,6 +316,8 @@ export default function Songs() {
         </span>
         <span>6 次以上</span>
       </p>
+      ) : (
+        <p className="song-legend-note">走过整首之后，这里会说明右上角那枚标签的颜色。</p>
       )}
 
       {/* 只看某一类（v0.178.0）：练到哪了这件事，一眼就该看得出还差哪几首 */}

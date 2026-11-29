@@ -7310,6 +7310,18 @@ button.steady-best-tag:hover {
   color: var(--muted);
   font-size: 12px;
 }
+.song-legend-note {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.whole-filter {
+  margin: 0 0 8px;
+}
+.whole-filter .chip {
+  min-height: 40px;
+  font-size: 12px;
+}
 .song-legend-label {
   color: var(--muted);
 }

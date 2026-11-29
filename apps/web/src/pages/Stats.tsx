@@ -327,10 +327,22 @@ export default function Stats() {
   /** 点了哪一首的走通折线（v0.185.0）：展开那几次的日期、速度、稳度。 */
   const [wholePickId, setWholePickId] = useState<string | null>(null);
   /** 点明细里「判过稳」那格，只看量过的几次（v0.188.0）。 */
-  const [wholeJudgeOnly, setWholeJudgeOnly] = useState<string | null>(null);
+  /** 「只看判过稳」——跨曲目的全局筛子（v0.189.0）；点任意一枚「判过稳」或上面的 chip 都能切。 */
+  const [judgeOnly, setJudgeOnly] = useState(false);
   /** 长按最稳那枚圈，摊开那一天的判稳细节（v0.188.0）。 */
   const [bestNote, setBestNote] = useState<{ songId: string; text: string } | null>(null);
   const bestHoldRef = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
+  // 长按摊开的那行说明点别处就收（v0.189.0）
+  useEffect(() => {
+    if (bestNote === null) return;
+    const dismiss = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".whole-best-hit")) return;
+      setBestNote(null);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [bestNote]);
   const judgeLevels = useMemo(() => loadJudgeLevels(), [judgeBump]);
   /**
    * 点一下那颗小标签换一档（v0.180.0）：默认 → 宽松 → 标准 → 严格 → 默认。
@@ -390,6 +402,16 @@ export default function Stats() {
     .filter((row) => row.wholeHistory.length >= 2)
     .sort((a, b) => b.wholeHistory.length - a.wholeHistory.length)
     .slice(0, 4);
+  /** 判过稳的曲子有几首（v0.189.0）：没有的话「只看判过稳」这枚 chip 不显示。 */
+  const judgeOnlyCount = songRows.filter((row) => row.runSteady.length > 0).length;
+  const shownWholeCurves = judgeOnly
+    ? wholeCurves.filter((row) => row.runSteady.length > 0)
+    : wholeCurves;
+  /** 行内要画哪几个点：全局筛子开着时只留判过稳的那几次（v0.189.0）。 */
+  const pointsOf = (row: (typeof shownWholeCurves)[number]) =>
+    judgeOnly
+      ? row.wholeHistory.filter((point) => row.runSteady.some((item) => item.date === point.date))
+      : row.wholeHistory;
   const songTop = [...songPracticed].sort((a, b) => b.best - a.best || b.sessions - a.sessions);
   const shownSongRows = songSortRan
     ? [...songTop].sort((a, b) => b.wholeRuns - a.wholeRuns || b.best - a.best)
@@ -1829,9 +1851,24 @@ export default function Stats() {
                 走通速度
                 <span className="stat-sub-note">每次走完整首记一个点（v0.184.0）</span>
               </h3>
+              {judgeOnlyCount > 0 && (
+                <div className="whole-filter" role="group" aria-label="走通速度怎么筛">
+                  <button
+                    type="button"
+                    className={`chip${judgeOnly ? " on" : ""}`}
+                    aria-pressed={judgeOnly}
+                    onClick={() => setJudgeOnly((current) => !current)}
+                  >
+                    只看判过稳 {judgeOnlyCount} 首
+                  </button>
+                </div>
+              )}
+              {judgeOnly && shownWholeCurves.length === 0 && (
+                <p className="hint">还没有哪一首的走通判过稳——先在「跟练」里勾上「录下来自动判稳」。</p>
+              )}
               <ul className="whole-curves" data-whole-curves="">
-                {wholeCurves.map((row) => {
-                  const points = row.wholeHistory;
+                {shownWholeCurves.map((row) => {
+                  const points = pointsOf(row);
                   const spark = sparklineOf(
                     points.map((point) => point.bpm),
                     120,
@@ -1974,19 +2011,12 @@ export default function Stats() {
                       )}
                       {open && (
                         <ul className="whole-runs" data-whole-runs={row.song.id}>
-                          {wholeJudgeOnly === row.song.id && (
+                          {judgeOnly && (
                             <li className="whole-runs-note" role="status">
-                              只看判过稳的 {points.filter((point) => row.runSteady.some((item) => item.date === point.date)).length} 次，
-                              再点一次「判过稳」看全部。
+                              只看判过稳的 {points.length} 次，再点一次「只看判过稳」看全部。
                             </li>
                           )}
-                          {points
-                            .filter(
-                              (point) =>
-                                wholeJudgeOnly !== row.song.id ||
-                                row.runSteady.some((item) => item.date === point.date),
-                            )
-                            .map((point) => {
+                          {points.map((point) => {
                             const steady = row.runSteady.find((item) => item.date === point.date)?.stdevMs;
                             return (
                               <li key={`${point.date}-${point.bpm}`}>
@@ -1996,17 +2026,15 @@ export default function Stats() {
                                 <button
                                   type="button"
                                   className={`whole-judge${steady === undefined ? " none" : " yes"}${
-                                    wholeJudgeOnly === row.song.id ? " on" : ""
+                                    judgeOnly ? " on" : ""
                                   }`}
-                                  aria-pressed={wholeJudgeOnly === row.song.id}
+                                  aria-pressed={judgeOnly}
                                   aria-label={
                                     steady === undefined
-                                      ? `这一遍没判稳；点一下只看${row.song.title}判过稳的那几次`
-                                      : `这一遍判过稳；点一下只看${row.song.title}判过稳的那几次`
+                                      ? "这一遍没判稳；点一下只看判过稳的那几次"
+                                      : "这一遍判过稳；点一下只看判过稳的那几次"
                                   }
-                                  onClick={() =>
-                                    setWholeJudgeOnly((current) => (current === row.song.id ? null : row.song.id))
-                                  }
+                                  onClick={() => setJudgeOnly((current) => !current)}
                                 >
                                   {steady === undefined ? "没判稳" : "判过稳"}
                                 </button>

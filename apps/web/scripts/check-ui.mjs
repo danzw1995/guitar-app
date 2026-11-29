@@ -7316,6 +7316,88 @@ try {
     "(() => { const steady = sessionStorage.getItem('chk33.steadyBackup'); if (steady === null) return 'ok'; if (steady === '') localStorage.removeItem('guitar.steady.v1'); else localStorage.setItem('guitar.steady.v1', steady); return 'ok'; })()",
   );
 
+  // 18ad) v0.189.0：「只看判过稳」是跨曲目的 chip；长按说明点别处自动收；没走通过时图例位置是一句说明
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "sessionStorage.setItem('chk34.rhythm', JSON.stringify(raw));" +
+      "delete raw['song-star-run']; delete raw['song-tiger-run'];" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#songs"]);
+  await sleep(1300);
+  const placeholder = plain(
+    js("(() => ({ legend: String(document.querySelectorAll('.song-legend').length), note: String(document.querySelector('.song-legend-note')?.textContent ?? '').trim() }))()"),
+  );
+  js(
+    "(() => {" +
+      "const raw = JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "raw['song-star-run'] = { bestBpm: 92, sessions: 3, minutes: 9, lastAt: '2026-11-29', title: '小星星 · 整首连弹', wholeRuns: 2, wholeHistory: [{ date: '2026-11-20', bpm: 80 }, { date: '2026-11-24', bpm: 86 }, { date: '2026-11-29', bpm: 92 }], steadyHistory: [{ date: '2026-11-24', bpm: 86, stdevMs: 14.2 }, { date: '2026-11-29', bpm: 92, stdevMs: 9.5 }], history: [] };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1300);
+  const judgeChipText = plain(
+    js("(() => { const chip = document.querySelector('.whole-filter .chip'); return JSON.stringify({ text: chip?.textContent?.trim() ?? '', pressed: chip?.getAttribute('aria-pressed') ?? '' }); })()"),
+  );
+  js("(() => { document.querySelector('.whole-filter .chip')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const chipOn = plain(
+    js("(() => String(document.querySelector('.whole-filter .chip')?.getAttribute('aria-pressed') ?? ''))()"),
+  );
+  js("(() => { document.querySelector('.whole-row .whole-name')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const noteBefore = plain(
+    js("(() => String(document.querySelectorAll('.whole-runs-note').length))()"),
+  );
+  js(
+    "(() => {" +
+      "const hit = document.querySelector('.whole-best-hit');" +
+      "hit?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await sleep(600);
+  const bestNoteCount = plain(
+    js("(() => String(document.querySelectorAll('.whole-best-note').length))()"),
+  );
+  js(
+    "(() => {" +
+      "document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2 }));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await sleep(300);
+  const afterDismiss = plain(
+    js("(() => String(document.querySelectorAll('.whole-best-note').length))()"),
+  );
+  let chipParsed = {};
+  let placeholderParsed = {};
+  try {
+    chipParsed = JSON.parse(judgeChipText);
+    placeholderParsed = JSON.parse(placeholder);
+  } catch {
+    chipParsed = {};
+    placeholderParsed = {};
+  }
+  log(
+    placeholderParsed.legend === "0" &&
+      String(placeholderParsed.note ?? "").includes("走过整首") &&
+      String(chipParsed.text ?? "").includes("只看判过稳") &&
+      String(chipParsed.pressed) === "false" &&
+      chipOn === "true" &&
+      noteBefore === "1" &&
+      bestNoteCount === "1" &&
+      afterDismiss === "0",
+    "统计页：只看判过稳是跨曲目 chip、长按说明点别处自动收；曲目页没走通过时是一句说明（chip「" +
+      String(chipParsed.text ?? "") + "」 · 说明 " + noteBefore + " · 长按 " + bestNoteCount + "→" + afterDismiss + "）",
+  );
+  js(
+    "(() => { const raw = JSON.parse(sessionStorage.getItem('chk34.rhythm') ?? 'null'); if (raw) localStorage.setItem('guitar.rhythm.v1', JSON.stringify(raw)); return 'ok'; })()",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

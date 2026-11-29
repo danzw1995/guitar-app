@@ -1924,6 +1924,19 @@ expect(
   })(),
 );
 
+expect(
+  "没走通过时图例位置是一句说明，「只看判过稳」是够 40 高的 chip (v0.189.0)",
+  (() => {
+    const note = anyDecls(".song-legend-note");
+    const chip = anyDecls(".whole-filter .chip");
+    return (
+      (note.get("font-size") || "") === "12px" &&
+      (note.get("color") || "").includes("muted") &&
+      Number.parseInt(chip.get("min-height") || "0", 10) >= 40
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {
   console.log(`失败：${failures.join("、")}`);
   process.exit(1);
