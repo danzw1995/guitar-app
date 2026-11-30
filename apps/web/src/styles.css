@@ -7590,8 +7590,9 @@ button.steady-best-tag:hover {
   fill: var(--accent);
 }
 
-/* 这一段里最稳的那一遍（v0.197.0）：空心圈，跟走通速度曲线一个画法 */
-.song-seg-best {
+/* 这一段里最稳的那一遍（v0.197.0）：空心圈，跟走通速度曲线一个画法
+   （选择器要带上祖先，否则 `.song-seg-curve circle` 那条 fill 会把它盖成实心，v0.199.0 修） */
+.song-seg-curve circle.song-seg-best {
   fill: none;
   stroke: var(--accent);
   stroke-width: 1.6;

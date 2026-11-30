@@ -2106,6 +2106,10 @@ export default function Stats() {
                                       run: group.song.id,
                                       from: String(dayRange.from),
                                       to: String(dayRange.to),
+                                      // 那天最快那次的速度一起带过去（v0.199.0）：进去就从那个速度起练
+                                      ...(item.fastest === null
+                                        ? {}
+                                        : { bpm: String(item.fastest.bpm) }),
                                     })
                                   }
                                 >
@@ -2150,6 +2154,12 @@ export default function Stats() {
                             : series.findIndex((point) => point.date === item.fastRun?.date);
                         const fastDot =
                           spark !== null && fastIndex >= 0 ? spark.dots[fastIndex] : undefined;
+                        // 最快与最稳落在同一天时错开画（v0.199.0）：方块往右上挪 2.6；
+                        // 那条线贴着顶边时改成往下挪，否则方块会被 viewBox 裁掉上半截。
+                        const fastStacked = fastIndex >= 0 && fastIndex === bestIndex;
+                        const fastShiftX = fastStacked ? 2.6 : 0;
+                        const fastShiftY =
+                          fastStacked && fastDot !== undefined && fastDot.y - 2.6 < 0 ? 3 : fastStacked ? -2.6 : 0;
                         const firstRun = series[0];
                         const lastRun = series[series.length - 1];
                         return (
@@ -2218,8 +2228,8 @@ export default function Stats() {
                                 {fastDot !== undefined && (
                                   <rect
                                     className="song-seg-fast"
-                                    x={fastDot.x - 2}
-                                    y={fastDot.y - 2}
+                                    x={fastDot.x + fastShiftX - 2}
+                                    y={fastDot.y + fastShiftY - 2}
                                     width={4}
                                     height={4}
                                   />
@@ -2300,7 +2310,9 @@ export default function Stats() {
                         </span>
                         <span className="muted">
                           {item.seg.times !== undefined ? `练过 ${item.seg.times} 次` : "已划掉"}
-                          {item.seg.at !== undefined ? ` · ${item.seg.at.slice(5)}` : ""}
+                          {item.seg.at !== undefined
+                            ? ` · ${item.seg.at.slice(5)} ${WEEKDAYS[weekdayIndex(item.seg.at)]}`
+                            : ""}
                         </span>
                         <span className="song-seg-restore">恢复</span>
                       </button>

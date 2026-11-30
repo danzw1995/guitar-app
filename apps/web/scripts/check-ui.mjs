@@ -8042,7 +8042,7 @@ try {
       "sessionStorage.setItem('chk46.rhythm', localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
       "const day = (offset) => { const d = new Date(Date.now() - offset * 86400000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };" +
       "localStorage.setItem('guitar.rhythm.v1', JSON.stringify({" +
-        "'song-star-run': { bestBpm: 96, sessions: 4, minutes: 12, lastAt: day(0), title: '小星星 · 整首连弹', wholeRuns: 1, steadyHistory: [{ date: '2026-11-20', bpm: 76, stdevMs: 14, fromBar: 2, toBar: 3 }, { date: '2026-11-24', bpm: 84, stdevMs: 10.1, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 92, stdevMs: 7.2, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 96, stdevMs: 8.4, fromBar: 4, toBar: 5 }], days: [{ date: day(0), minutes: 6 }], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25', times: 1 }, { from: 2, to: 3, at: day(0), times: 4 }], muteSegs: [{ from: 5, to: 6, at: '2026-11-27', times: 2 }], history: [] }" +
+        "'song-star-run': { bestBpm: 96, sessions: 4, minutes: 12, lastAt: day(0), title: '小星星 · 整首连弹', wholeRuns: 1, steadyHistory: [{ date: '2026-11-20', bpm: 76, stdevMs: 14, fromBar: 2, toBar: 3 }, { date: '2026-11-24', bpm: 84, stdevMs: 10.1, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 92, stdevMs: 7.2, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 96, stdevMs: 8.4, fromBar: 4, toBar: 5 }, { date: day(2), bpm: 66, stdevMs: 12, fromBar: 6, toBar: 7 }, { date: day(1), bpm: 80, stdevMs: 6, fromBar: 6, toBar: 7 }, { date: day(0), bpm: 74, stdevMs: 9, fromBar: 6, toBar: 7 }], days: [{ date: day(0), minutes: 6 }], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25', times: 1 }, { from: 2, to: 3, at: day(0), times: 4 }, { from: 6, to: 7, at: day(1), times: 2 }], muteSegs: [{ from: 5, to: 6, at: '2026-11-27', times: 2 }], history: [] }" +
       "}));" +
       "return 'ok';" +
     "})()",
@@ -8052,6 +8052,12 @@ try {
   const v198Curve = JSON.parse(
     plain(
       js("(() => { const curve = document.querySelector('.song-seg-curve'); return JSON.stringify({ fast: document.querySelectorAll('.song-seg-fast').length, aria: curve?.getAttribute('aria-label') ?? '' }); })()"),
+    ),
+  );
+  // v0.199.0：最快/最稳落在同一天时，蓝方块要错开画；划掉的段要写「哪天的」
+  const v199Marks = JSON.parse(
+    plain(
+      js("(() => { const items = [...document.querySelectorAll('.song-seg-item')].map((item) => { const circle = item.querySelector('circle.song-seg-best'); const rect = item.querySelector('rect.song-seg-fast'); return { aria: item.querySelector('.song-seg-curve')?.getAttribute('aria-label') ?? '', cx: circle?.getAttribute('cx') ?? '', x: rect?.getAttribute('x') ?? '' }; }); const muted = document.querySelector('.song-seg-mute-row .muted')?.textContent?.trim() ?? ''; return JSON.stringify({ items, muted }); })()"),
     ),
   );
   js("(() => { document.querySelector('.song-seg-mute-row')?.click(); return 'ok'; })()");
@@ -8081,11 +8087,24 @@ try {
       js("(() => ({ hash: location.hash, from: document.querySelector('.follow select[aria-label=\"循环从第几小节开始\"]')?.value ?? '', to: document.querySelector('.follow select[aria-label=\"循环到第几小节结束\"]')?.value ?? '' }))()"),
     ),
   );
+  const v199Speed = JSON.parse(
+    plain(
+      js("(() => ({ input: document.querySelector('.follow input[aria-label=\"跟练速度（每分钟拍数）\"]')?.value ?? '', head: (document.querySelector('.follow')?.textContent ?? '').slice(0, 40) }))()"),
+    ),
+  );
   js("(() => { localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk46.rhythm') ?? '{}'); return 'ok'; })()");
+  // 第 6–7 小节那条：最稳（day1，±6）与最快（day1，80 BPM）落在同一天 → 蓝方块往右上错开 2.6
+  const v199Stacked = v199Marks.items.find((item) => item.aria.includes("第 6–7 小节"));
+  const v199Offsets =
+    v199Stacked === undefined ? null : Number(v199Stacked.x) - (Number(v199Stacked.cx) - 2);
   log(
-    v198Curve.fast === 1 &&
+    v198Curve.fast === 2 &&
       v198Curve.aria.includes("最快的是") &&
       v198Curve.aria.includes("92 BPM") &&
+      v199Offsets !== null &&
+      Math.abs(v199Offsets - 2.6) < 0.05 &&
+      v199Marks.muted.includes("周") &&
+      v199Speed.input === "96" &&
       v198Restored.toast.includes("恢复了") &&
       v198Restored.mutes === 0 &&
       v198Undo.mutes === 1 &&
@@ -8097,7 +8116,8 @@ try {
     "统计页：折线标出最快那遍、某天能直接按最快的一条圈回、恢复了能退回（" +
       "最快方块 " + String(v198Curve.fast) + " 枚 · 「" + v198Curve.aria.slice(-32) + "」 · 提示「" +
       v198Restored.toast.slice(0, 16) + "」 · 退回后划掉 " + String(v198Undo.mutes) + " 段 · 圈回 " +
-      v198Loop.from + "–" + v198Loop.to + "）",
+      v198Loop.from + "–" + v198Loop.to + " · 叠画错开 " + String(v199Offsets) + " · 划掉写「" +
+      v199Marks.muted.slice(-6) + "」 · 圈回速度 " + v199Speed.input + "）",
   );
 
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);

@@ -2042,7 +2042,7 @@ expect(
   (() => {
     const day = anyDecls(".song-seg-day");
     const just = anyDecls(".song-seg-just");
-    const best = anyDecls(".song-seg-best");
+    const best = anyDecls(".song-seg-curve circle.song-seg-best");
     const restored = anyDecls(".song-seg-row.just-restored");
     return (
       (day.get("cursor") || "") === "pointer" &&
