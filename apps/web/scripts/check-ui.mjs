@@ -7989,6 +7989,53 @@ try {
       v196Restore.history + "）",
   );
 
+  // 18am) v0.197.0：恢复的段标「刚恢复」；折线上最稳那遍是空心圈；这周某天点开跳过去
+  js(
+    "(() => {" +
+      "sessionStorage.setItem('chk45.rhythm', localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "const day = (offset) => { const d = new Date(Date.now() - offset * 86400000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify({" +
+        "'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: day(0), title: '小星星 · 整首连弹', wholeRuns: 1, steadyHistory: [{ date: '2026-11-20', bpm: 76, stdevMs: 12.4, fromBar: 2, toBar: 3 }, { date: '2026-11-24', bpm: 80, stdevMs: 10.1, fromBar: 2, toBar: 3 }, { date: '2026-11-28', bpm: 92, stdevMs: 7.2, fromBar: 2, toBar: 3 }], days: [{ date: day(0), minutes: 6 }], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25', times: 1 }, { from: 2, to: 3, at: day(0), times: 4 }], muteSegs: [{ from: 5, to: 6, at: '2026-11-27', times: 2 }], history: [] }" +
+      "}));" +
+      "return day(0);" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1500);
+  const v197Curve = JSON.parse(
+    plain(
+      js("(() => { const curve = document.querySelector('.song-seg-curve'); return JSON.stringify({ best: document.querySelectorAll('.song-seg-best').length, aria: curve?.getAttribute('aria-label') ?? '' }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-week')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { document.querySelector('.song-seg-day')?.click(); return 'ok'; })()");
+  await sleep(600);
+  const v197Day = JSON.parse(
+    plain(
+      js("(() => { const detail = document.getElementById('heat-detail'); return JSON.stringify({ text: detail?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', found: detail !== null }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-mute-row')?.click(); return 'ok'; })()");
+  await sleep(700);
+  const v197Just = JSON.parse(
+    plain(
+      js("(() => { const rec = (JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}'))['song-star-run'] ?? {}; return JSON.stringify({ just: document.querySelector('.song-seg-just')?.textContent?.trim() ?? '', rows: document.querySelectorAll('.song-seg-row.just-restored').length, history: (rec.segHistory ?? []).map((item) => item.from + '-' + item.to).join(',') }); })()"),
+    ),
+  );
+  js("(() => { localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk45.rhythm') ?? '{}'); return 'ok'; })()");
+  log(
+    v197Curve.best === 1 &&
+      v197Curve.aria.includes("最稳的是 11-28") &&
+      v197Day.text.length > 0 &&
+      v197Just.just === "刚恢复" &&
+      v197Just.rows === 1 &&
+      v197Just.history.includes("5-6"),
+    "统计页：恢复的段标「刚恢复」、折线最稳那遍是空心圈、这周某天点开跳过去（" +
+      "最稳圈 " + String(v197Curve.best) + " 枚 · 「" + v197Curve.aria.slice(0, 20) + "」 · 那天「" +
+      v197Day.text.slice(0, 18) + "」 · 恢复后「" + v197Just.just + "」 · 历史 " + v197Just.history + "）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

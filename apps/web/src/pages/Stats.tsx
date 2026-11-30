@@ -449,6 +449,17 @@ export default function Stats() {
           pace: segmentPaceOf(row.runSteady, seg.from, seg.to),
           // 这一段逐次的速度（v0.195.0）：两个点以上才画得出折线
           series: segmentSeriesOf(row.runSteady, seg.from, seg.to),
+          // 这一段里最稳的那一遍（v0.197.0）：跟走通速度曲线一样画一枚空心圈
+          bestStdev:
+            row.runSteady
+              .filter((item) => item.fromBar === seg.from && item.toBar === seg.to)
+              .reduce<{ date: string; stdevMs: number } | null>(
+                (best, item) =>
+                  best === null || item.stdevMs < best.stdevMs
+                    ? { date: item.date, stdevMs: item.stdevMs }
+                    : best,
+                null,
+              ),
         }));
       const total = row.segHistory.reduce((sum, seg) => sum + (seg.times ?? 1), 0);
       // 这一首最近七天练了多久（v0.195.0）：只在练过的日子上累加
@@ -465,6 +476,13 @@ export default function Stats() {
 
   /** 「这周练了多久」点开看每天（v0.196.0）：一次只开一首，不然页面更长。 */
   const [openWeek, setOpenWeek] = useState<string | null>(null);
+  /** 刚恢复的那一段（v0.197.0）：标一下「刚恢复」，六秒后自己消失。 */
+  const [justRestored, setJustRestored] = useState<string | null>(null);
+  useEffect(() => {
+    if (justRestored === null) return;
+    const timer = window.setTimeout(() => setJustRestored(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [justRestored]);
   /** 划掉的段（v0.196.0）：撤销提示条会消失，这里给一个长期在的「恢复」入口。 */
   const mutedSegRows = songRows
     .flatMap((row) => row.muteSegs.map((seg) => ({ song: row.song, seg })))
@@ -480,6 +498,13 @@ export default function Stats() {
     },
     [],
   );
+  /** 点某一天跳到那天的练习记录（v0.197.0）：热力图那块能按天展开明细。 */
+  const openDay = (date: string): void => {
+    setDay(date);
+    window.requestAnimationFrame(() => {
+      document.getElementById("heat-detail")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  };
   /** 折线上点的一点落在第几个（v0.196.0）：64×18 的小图，按横向比例取最近的。 */
   const segmentIndexAt = (count: number, element: SVGSVGElement, clientX: number): number => {
     if (count <= 1) return 0;
@@ -1677,7 +1702,7 @@ export default function Stats() {
         <p className="heat-hint">点一格看那天练了什么</p>
 
         {day && (
-          <div className="heat-detail">
+          <div className="heat-detail" id="heat-detail">
             <div className="heat-detail-head">
               <b>{day}</b>
               <span>{WEEKDAYS[weekdayIndex(day)]}</span>
@@ -2013,7 +2038,14 @@ export default function Stats() {
                       <ul className="song-seg-week-list" data-seg-week={group.song.id}>
                         {group.weekDays.map((item) => (
                           <li key={item.date}>
-                            {item.date.slice(5)} · {Math.round(item.minutes)} 分钟
+                            <button
+                              type="button"
+                              className="song-seg-day"
+                              title="点一下看那天练了什么"
+                              onClick={() => openDay(item.date)}
+                            >
+                              {item.date.slice(5)} · {Math.round(item.minutes)} 分钟
+                            </button>
                           </li>
                         ))}
                       </ul>
@@ -2037,6 +2069,13 @@ export default function Stats() {
                               )
                             : null;
                         const lastDot = spark === null ? null : spark.dots[spark.dots.length - 1];
+                        // 这一段里最稳的那一遍（v0.197.0）：空心圈标出来，跟走通速度曲线一个画法
+                        const bestIndex =
+                          item.bestStdev === null
+                            ? -1
+                            : series.findIndex((point) => point.date === item.bestStdev?.date);
+                        const bestDot =
+                          spark !== null && bestIndex >= 0 ? spark.dots[bestIndex] : undefined;
                         const firstRun = series[0];
                         const lastRun = series[series.length - 1];
                         return (
@@ -2046,7 +2085,7 @@ export default function Stats() {
                           >
                             <button
                               type="button"
-                              className="song-seg-row"
+                              className={`song-seg-row${justRestored === `${group.song.id}-${item.seg.from}-${item.seg.to}` ? " just-restored" : ""}`}
                               title="点一下：按这一段圈回去，再走一遍"
                               onClick={() =>
                                 goTo("songs", undefined, {
@@ -2060,6 +2099,9 @@ export default function Stats() {
                               <span className="muted">
                                 {item.seg.times ?? 1} 次 · {item.seg.at.slice(5)}
                               </span>
+                              {justRestored === `${group.song.id}-${item.seg.from}-${item.seg.to}` && (
+                                <span className="song-seg-just">刚恢复</span>
+                              )}
                               {pace !== null && (
                                 <span className="song-seg-pace">
                                   {pace.bpm} BPM
@@ -2079,7 +2121,7 @@ export default function Stats() {
                                 viewBox="0 0 64 18"
                                 role="button"
                                 tabIndex={0}
-                                aria-label={`${group.song.title} 第 ${range} 小节：${firstRun.date.slice(5)} 的 ${firstRun.bpm} BPM，到 ${lastRun.date.slice(5)} 的 ${lastRun.bpm} BPM，练过 ${series.length} 次；点一下听那一遍的录音`}
+                                aria-label={`${group.song.title} 第 ${range} 小节：${firstRun.date.slice(5)} 的 ${firstRun.bpm} BPM，到 ${lastRun.date.slice(5)} 的 ${lastRun.bpm} BPM，练过 ${series.length} 次${item.bestStdev === null ? "" : `；最稳的是 ${item.bestStdev.date.slice(5)}（±${Math.round(item.bestStdev.stdevMs)} 毫秒）`}；点一下听那一遍的录音`}
                                 onClick={(event) =>
                                   playSegmentRun(
                                     group.song.title,
@@ -2096,6 +2138,9 @@ export default function Stats() {
                               >
                                 <title>点一下听那一遍的录音（判稳时勾过「录下来」才有）</title>
                                 <path d={spark.d} />
+                                {bestDot !== undefined && (
+                                  <circle className="song-seg-best" cx={bestDot.x} cy={bestDot.y} r={2.8} />
+                                )}
                                 <circle cx={lastDot.x} cy={lastDot.y} r={1.8} />
                               </svg>
                             )}
@@ -2153,6 +2198,7 @@ export default function Stats() {
                         title="点一下：恢复这一段，重新进「最常练的小段」"
                         onClick={() => {
                           unmuteSegment(`${item.song.id}-run`, item.seg.from, item.seg.to, today);
+                          setJustRestored(`${item.song.id}-${item.seg.from}-${item.seg.to}`);
                           setSegBump((value) => value + 1);
                         }}
                       >

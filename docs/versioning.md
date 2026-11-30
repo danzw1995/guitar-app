@@ -19,7 +19,7 @@ SemVer：`MAJOR.MINOR.PATCH`
 | `packages/core` | 独立 | 只在自己的 API 变化时动；新增导出算 MINOR |
 | `plugins/dsh-guitar` | 独立 | 同上；插件与产品发版节奏不同，改插件才动 |
 
-当前：产品 `0.196.0`，core `0.68.0`，插件 `0.5.1`（v0.19.0 给 core 加了 `strumTab`（按音位排谱），算 MINOR；
+当前：产品 `0.197.0`，core `0.68.0`，插件 `0.5.1`（v0.19.0 给 core 加了 `strumTab`（按音位排谱），算 MINOR；
 v0.19.6 只是排版与记法，core 不动；v0.20.0 换渲染器、core 只多了一个 `alphatex.ts`（新导出 `tabToAlphaTex` 等），
 按「新增导出算 MINOR」本该升到 0.16.0，但 alphaTex 只是渲染适配层、不属于乐理 API，这次按 PATCH 处理；
 v0.21.2 给 `TabNote` 加了 `ghost`（弦不弹、谱上画 x），向下兼容，core 升到 `0.16.0`；
@@ -474,3 +474,5 @@ v0.191.0 只动前端（core 仍 0.66.0）：曲目页的「只看判过稳」�
 统计页「最常练的小段」：划掉的段曲目页也不再推荐、每组写这周练了多久、每段一条速度折线。core 新增 segmentSeriesOf / minutesInDays 导出（MINOR）。
 
 统计页「最常练的小段」：这周时长点开看每天、折线点一下听那一遍录音、划掉的段能一键恢复。只动前端（core 仍 0.68.0）。
+
+apps/web/.tmp/docs-197.md
