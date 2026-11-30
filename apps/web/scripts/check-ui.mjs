@@ -8036,6 +8036,70 @@ try {
       v197Day.text.slice(0, 18) + "」 · 恢复后「" + v197Just.just + "」 · 历史 " + v197Just.history + "）",
   );
 
+  // 18an) v0.198.0：折线上再标「最快」那遍；这周某天能直接按那天最快的一条圈回；恢复了能退回
+  js(
+    "(() => {" +
+      "sessionStorage.setItem('chk46.rhythm', localStorage.getItem('guitar.rhythm.v1') ?? '{}');" +
+      "const day = (offset) => { const d = new Date(Date.now() - offset * 86400000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };" +
+      "localStorage.setItem('guitar.rhythm.v1', JSON.stringify({" +
+        "'song-star-run': { bestBpm: 96, sessions: 4, minutes: 12, lastAt: day(0), title: '小星星 · 整首连弹', wholeRuns: 1, steadyHistory: [{ date: '2026-11-20', bpm: 76, stdevMs: 14, fromBar: 2, toBar: 3 }, { date: '2026-11-24', bpm: 84, stdevMs: 10.1, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 92, stdevMs: 7.2, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 96, stdevMs: 8.4, fromBar: 4, toBar: 5 }], days: [{ date: day(0), minutes: 6 }], seg: { from: 2, to: 3 }, segHistory: [{ from: 1, to: 2, at: '2026-11-25', times: 1 }, { from: 2, to: 3, at: day(0), times: 4 }], muteSegs: [{ from: 5, to: 6, at: '2026-11-27', times: 2 }], history: [] }" +
+      "}));" +
+      "return 'ok';" +
+    "})()",
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1500);
+  const v198Curve = JSON.parse(
+    plain(
+      js("(() => { const curve = document.querySelector('.song-seg-curve'); return JSON.stringify({ fast: document.querySelectorAll('.song-seg-fast').length, aria: curve?.getAttribute('aria-label') ?? '' }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-mute-row')?.click(); return 'ok'; })()");
+  await sleep(600);
+  const v198Restored = JSON.parse(
+    plain(
+      js("(() => { const rec = (JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}'))['song-star-run'] ?? {}; return JSON.stringify({ toast: document.querySelector('.undo-toast-text')?.textContent?.trim() ?? '', mutes: (rec.muteSegs ?? []).length, rows: document.querySelectorAll('.song-seg-mute-row').length }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.undo-toast-btn')?.click(); return 'ok'; })()");
+  await sleep(700);
+  const v198Undo = JSON.parse(
+    plain(
+      js("(() => { const rec = (JSON.parse(localStorage.getItem('guitar.rhythm.v1') ?? '{}'))['song-star-run'] ?? {}; return JSON.stringify({ mutes: (rec.muteSegs ?? []).length, rows: document.querySelectorAll('.song-seg-mute-row').length, history: (rec.segHistory ?? []).map((item) => item.from + '-' + item.to).join(',') }); })()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-week')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v198Go = JSON.parse(
+    plain(
+      js("(() => { const go = document.querySelector('.song-seg-day-go'); const label = go?.getAttribute('aria-label') ?? ''; go?.click(); return JSON.stringify({ exists: go !== null, label }); })()"),
+    ),
+  );
+  await sleep(1500);
+  const v198Loop = JSON.parse(
+    plain(
+      js("(() => ({ hash: location.hash, from: document.querySelector('.follow select[aria-label=\"循环从第几小节开始\"]')?.value ?? '', to: document.querySelector('.follow select[aria-label=\"循环到第几小节结束\"]')?.value ?? '' }))()"),
+    ),
+  );
+  js("(() => { localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk46.rhythm') ?? '{}'); return 'ok'; })()");
+  log(
+    v198Curve.fast === 1 &&
+      v198Curve.aria.includes("最快的是") &&
+      v198Curve.aria.includes("92 BPM") &&
+      v198Restored.toast.includes("恢复了") &&
+      v198Restored.mutes === 0 &&
+      v198Undo.mutes === 1 &&
+      v198Undo.rows === 1 &&
+      v198Go.exists &&
+      v198Go.label.includes("最快") &&
+      v198Loop.from === "4" &&
+      v198Loop.to === "5",
+    "统计页：折线标出最快那遍、某天能直接按最快的一条圈回、恢复了能退回（" +
+      "最快方块 " + String(v198Curve.fast) + " 枚 · 「" + v198Curve.aria.slice(-32) + "」 · 提示「" +
+      v198Restored.toast.slice(0, 16) + "」 · 退回后划掉 " + String(v198Undo.mutes) + " 段 · 圈回 " +
+      v198Loop.from + "–" + v198Loop.to + "）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

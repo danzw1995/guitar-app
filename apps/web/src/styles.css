@@ -7510,6 +7510,43 @@ button.steady-best-tag:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* 一天一条：前面是「看那天练了什么」，后面那枚「圈回」按那天最快的一条走（v0.198.0） */
+.song-seg-week-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.song-seg-day-go {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.song-seg-day-go:hover,
+.song-seg-day-go:focus-visible {
+  color: var(--text);
+}
+
+.song-seg-day-go:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 这一段里最快的那一遍（v0.198.0）：蓝色小方块，跟走通速度曲线一个画法 */
+.song-seg-fast {
+  fill: var(--blue);
+  opacity: 0.85;
+}
+
 /* 折线上的录音提示（v0.196.0）：放不出就说清楚为什么 */
 .song-seg-note {
   margin: 0 0 12px;

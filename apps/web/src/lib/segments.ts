@@ -115,3 +115,20 @@ export function restoreSegment(dropped: DroppedSegment): void {
   const records = loadRhythm();
   saveRhythm({ ...records, [dropped.songId]: dropped.record });
 }
+
+/** 恢复 / 撤销恢复都要能整条换回去（v0.198.0）：先取一份快照，再按它写回。 */
+export function snapshotRecord(songId: string): RhythmRecord | undefined {
+  return loadRhythm()[songId];
+}
+
+/** 把一条记录原样写回（v0.198.0）：撤销「恢复」用，传 undefined 表示这条本来没有。 */
+export function writeRecord(songId: string, record: RhythmRecord | undefined): void {
+  const records = loadRhythm();
+  if (record === undefined) {
+    const next = { ...records };
+    delete next[songId];
+    saveRhythm(next);
+    return;
+  }
+  saveRhythm({ ...records, [songId]: record });
+}

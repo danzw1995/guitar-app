@@ -2057,6 +2057,23 @@ expect(
   })(),
 );
 
+expect(
+  "折线上「最快」是蓝色小方块、「圈回」也是够高的行内按钮 (v0.198.0)",
+  (() => {
+    const fast = anyDecls(".song-seg-fast");
+    const go = anyDecls(".song-seg-day-go");
+    const row = anyDecls(".song-seg-week-list li");
+    return (
+      (fast.get("fill") || "") === "var(--blue)" &&
+      Number.parseFloat(fast.get("opacity") || "0") >= 0.5 &&
+      Number.parseInt(go.get("min-height") || "0", 10) >= 40 &&
+      (go.get("cursor") || "") === "pointer" &&
+      (go.get("color") || "") === "var(--accent)" &&
+      (row.get("display") || "") === "flex"
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }
