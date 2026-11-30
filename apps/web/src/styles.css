@@ -7528,6 +7528,8 @@ button.steady-best-tag:hover {
   width: 64px;
   height: 18px;
   margin-left: auto;
+  /* 右边留出「×」的落点（v0.197.0）：不然折线最后一点压在划掉按钮底下 */
+  margin-right: 40px;
   overflow: visible;
   cursor: pointer;
 }
@@ -7549,6 +7551,52 @@ button.steady-best-tag:hover {
 
 .song-seg-curve circle {
   fill: var(--accent);
+}
+
+/* 这一段里最稳的那一遍（v0.197.0）：空心圈，跟走通速度曲线一个画法 */
+.song-seg-best {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+
+/* 「这周」展开后的每一天（v0.197.0）：行内小链接，点一下跳到热力图那天 */
+.song-seg-day {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.song-seg-day:hover,
+.song-seg-day:focus-visible {
+  color: var(--accent);
+}
+
+.song-seg-day:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 刚恢复的那一段（v0.197.0）：绿边 + 行尾小药丸，六秒后自己消失 */
+.song-seg-just {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(63, 185, 80, 0.16);
+  color: var(--green);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.song-seg-row.just-restored {
+  border-color: var(--green);
 }
 
 .song-seg-drop {

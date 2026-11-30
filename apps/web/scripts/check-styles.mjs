@@ -2037,6 +2037,26 @@ expect(
   })(),
 );
 
+expect(
+  "「这周」的每一天点得动、恢复标记是小药丸、最稳那枚是空心圈 (v0.197.0)",
+  (() => {
+    const day = anyDecls(".song-seg-day");
+    const just = anyDecls(".song-seg-just");
+    const best = anyDecls(".song-seg-best");
+    const restored = anyDecls(".song-seg-row.just-restored");
+    return (
+      (day.get("cursor") || "") === "pointer" &&
+      (day.get("border") || "") === "0" &&
+      Number.parseInt(day.get("min-height") || "0", 10) >= 20 &&
+      (just.get("border-radius") || "") === "999px" &&
+      Number.parseInt(just.get("font-size") || "0", 10) <= 11 &&
+      (best.get("fill") || "") === "none" &&
+      Number.parseFloat(best.get("stroke-width") || "0") >= 1.4 &&
+      (restored.get("border-color") || "") === "var(--green)"
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }
