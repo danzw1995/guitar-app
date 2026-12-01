@@ -2173,15 +2173,14 @@ export default function Stats() {
                         // 最快与最稳落在同一天时错开画（v0.199.0）：方块往右上挪 2.6；
                         // 那条线贴着顶边时改成往下挪，否则方块会被 viewBox 裁掉上半截。
                         const fastStacked = fastIndex >= 0 && fastIndex === bestIndex;
-                        const fastShiftX = fastStacked ? 2.6 : 0;
-                        // 往上挪会顶出去时改成往下（v0.200.0：先把两个点夹进框里再算）
-                        const fastShiftY = !fastStacked
-                          ? 0
-                          : (fastSpot?.y ?? 0) - 2.6 < 3.4
-                            ? 3
-                            : -2.6;
-                        const fastX = Math.min(62, Math.max(2.4, (fastSpot?.x ?? 0) + fastShiftX));
-                        const fastY = Math.min(14.6, Math.max(3.4, (fastSpot?.y ?? 0) + fastShiftY));
+                        // 错开 3.6：比圈半径 2.8 再远一点，否则方块会压在圈里面（v0.200.0）；
+                        // 靠边时换相反方向，两边都贴边就只往内挪
+                        const fastBaseX = fastSpot?.x ?? 0;
+                        const fastBaseY = fastSpot?.y ?? 0;
+                        const fastDirX = fastStacked ? (fastBaseX + 3.6 <= 61.6 ? 3.6 : -3.6) : 0;
+                        const fastDirY = fastStacked ? (fastBaseY - 3.6 >= 3.4 ? -3.6 : 3.6) : 0;
+                        const fastX = Math.min(61.6, Math.max(2.4, fastBaseX + fastDirX));
+                        const fastY = Math.min(14.6, Math.max(3.4, fastBaseY + fastDirY));
                         const firstRun = series[0];
                         const lastRun = series[series.length - 1];
                         return (

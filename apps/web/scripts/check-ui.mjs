@@ -8116,7 +8116,7 @@ try {
     ),
   );
   js("(() => { localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk46.rhythm') ?? '{}'); return 'ok'; })()");
-  // 第 6–7 小节那条：最稳（day1，±6）与最快（day1，80 BPM）落在同一天 → 蓝方块往右上错开 2.6
+  // 第 6–7 小节那条：最稳（day1，±6）与最快（day1，80 BPM）落在同一天 → 蓝方块往右上错开 3.6
   const v199Stacked = v199Marks.items.find((item) => item.aria.includes("第 6–7 小节"));
   const v199Offsets =
     v199Stacked === undefined ? null : Number(v199Stacked.x) - (Number(v199Stacked.cx) - 2);
@@ -8125,7 +8125,7 @@ try {
       v198Curve.aria.includes("最快的是") &&
       v198Curve.aria.includes("92 BPM") &&
       v199Offsets !== null &&
-      Math.abs(v199Offsets - 2.6) < 0.05 &&
+      Math.abs(v199Offsets - 3.6) < 0.05 &&
       v200Bits.legend.includes("空心圈") &&
       v200Bits.legend.includes("蓝方块") &&
       v200Bits.meta.includes("最近一次") &&
