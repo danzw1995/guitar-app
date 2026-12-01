@@ -502,18 +502,22 @@ export default function Stats() {
                 : fast,
             null,
           );
-          // 没记区间就退回最常练的那一段（这段历史里排第一的）
-          const fallback = row.segHistory[0];
-          const range =
+          // 那天跑的是哪一段（v0.198.0）：有区间就照那段圈；没区间说明那天走的是整首，
+          // 就按整首带着速度进去（v0.200.0：不再借「最常练」那段，否则区间和速度对不上）
+          const hasRange =
             fastest !== null &&
             typeof fastest.from === "number" &&
             typeof fastest.to === "number" &&
-            fastest.from <= fastest.to
-              ? { from: fastest.from, to: fastest.to }
+            fastest.from <= fastest.to;
+          const fallback = row.segHistory[0];
+          const range = hasRange
+            ? { from: fastest.from as number, to: fastest.to as number }
+            : fastest !== null
+              ? undefined
               : fallback === undefined
                 ? undefined
                 : { from: fallback.from, to: fallback.to };
-          return { ...item, fastest, range };
+          return { ...item, fastest, range, whole: fastest !== null && !hasRange };
         });
       return { song: row.song, rows, total, week, weekDays };
     })
@@ -2095,17 +2099,22 @@ export default function Stats() {
                               >
                                 {item.date.slice(5)} · {Math.round(item.minutes)} 分钟
                               </button>
-                              {dayRange !== undefined && (
+                              {(dayRange !== undefined || item.fastest !== null) && (
                                 <button
                                   type="button"
                                   className="song-seg-day-go"
-                                  title={`按那天最快的一条圈回去${item.fastest === null ? "" : `（${item.fastest.bpm} BPM）`}`}
-                                  aria-label={`按 ${item.date} 那天最快的一条圈回去`}
+                                  title={
+                                    item.whole
+                                      ? `按那天最快的整首走一遍${item.fastest === null ? "" : `（${item.fastest.bpm} BPM）`}`
+                                      : `按那天最快的一条圈回去${item.fastest === null ? "" : `（${item.fastest.bpm} BPM）`}`
+                                  }
+                                  aria-label={`按 ${item.date} 那天最快的一条${item.whole ? "整首" : ""}圈回去`}
                                   onClick={() =>
                                     goTo("songs", undefined, {
                                       run: group.song.id,
-                                      from: String(dayRange.from),
-                                      to: String(dayRange.to),
+                                      ...(dayRange === undefined
+                                        ? {}
+                                        : { from: String(dayRange.from), to: String(dayRange.to) }),
                                       // 那天最快那次的速度一起带过去（v0.199.0）：进去就从那个速度起练
                                       ...(item.fastest === null
                                         ? {}
@@ -2113,7 +2122,7 @@ export default function Stats() {
                                     })
                                   }
                                 >
-                                  圈回
+                                  {item.whole ? "整首" : "圈回"}
                                 </button>
                               )}
                             </li>
@@ -2154,12 +2163,25 @@ export default function Stats() {
                             : series.findIndex((point) => point.date === item.fastRun?.date);
                         const fastDot =
                           spark !== null && fastIndex >= 0 ? spark.dots[fastIndex] : undefined;
+                        // 标记贴着上下边时要留在框里（v0.200.0）：圈半径 2.8、方块 4，留够内边距
+                        const inside = (dot: { x: number; y: number }): { x: number; y: number } => ({
+                          x: Math.min(62, Math.max(2.4, dot.x)),
+                          y: Math.min(14.6, Math.max(3.4, dot.y)),
+                        });
+                        const bestSpot = bestDot === undefined ? undefined : inside(bestDot);
+                        const fastSpot = fastDot === undefined ? undefined : inside(fastDot);
                         // 最快与最稳落在同一天时错开画（v0.199.0）：方块往右上挪 2.6；
                         // 那条线贴着顶边时改成往下挪，否则方块会被 viewBox 裁掉上半截。
                         const fastStacked = fastIndex >= 0 && fastIndex === bestIndex;
                         const fastShiftX = fastStacked ? 2.6 : 0;
-                        const fastShiftY =
-                          fastStacked && fastDot !== undefined && fastDot.y - 2.6 < 0 ? 3 : fastStacked ? -2.6 : 0;
+                        // 往上挪会顶出去时改成往下（v0.200.0：先把两个点夹进框里再算）
+                        const fastShiftY = !fastStacked
+                          ? 0
+                          : (fastSpot?.y ?? 0) - 2.6 < 3.4
+                            ? 3
+                            : -2.6;
+                        const fastX = Math.min(62, Math.max(2.4, (fastSpot?.x ?? 0) + fastShiftX));
+                        const fastY = Math.min(14.6, Math.max(3.4, (fastSpot?.y ?? 0) + fastShiftY));
                         const firstRun = series[0];
                         const lastRun = series[series.length - 1];
                         return (
@@ -2181,7 +2203,8 @@ export default function Stats() {
                             >
                               <span>第 {range} 小节</span>
                               <span className="muted">
-                                {item.seg.times ?? 1} 次 · {item.seg.at.slice(5)}
+                                {item.seg.times ?? 1} 次 · 最近一次{" "}
+                                {(lastRun?.date ?? item.seg.at).slice(5)}
                               </span>
                               {justRestored === `${group.song.id}-${item.seg.from}-${item.seg.to}` && (
                                 <span className="song-seg-just">刚恢复</span>
@@ -2222,14 +2245,19 @@ export default function Stats() {
                               >
                                 <title>点一下听那一遍的录音（判稳时勾过「录下来」才有）</title>
                                 <path d={spark.d} />
-                                {bestDot !== undefined && (
-                                  <circle className="song-seg-best" cx={bestDot.x} cy={bestDot.y} r={2.8} />
+                                {bestSpot !== undefined && (
+                                  <circle
+                                    className="song-seg-best"
+                                    cx={bestSpot.x}
+                                    cy={bestSpot.y}
+                                    r={2.8}
+                                  />
                                 )}
-                                {fastDot !== undefined && (
+                                {fastSpot !== undefined && (
                                   <rect
                                     className="song-seg-fast"
-                                    x={fastDot.x + fastShiftX - 2}
-                                    y={fastDot.y + fastShiftY - 2}
+                                    x={fastX - 2}
+                                    y={fastY - 2}
                                     width={4}
                                     height={4}
                                   />
@@ -2264,6 +2292,14 @@ export default function Stats() {
                   </section>
                 ))}
               </div>
+              {/* 图例放在曲线下方（v0.200.0）：标记贴着上下边时，压在曲线里会看不清 */}
+              <p className="song-seg-legend" data-seg-legend="">
+                <svg viewBox="0 0 20 10" aria-hidden="true">
+                  <circle className="song-seg-key-best" cx={5} cy={5} r={2.8} />
+                  <rect className="song-seg-key-fast" x={12} y={3} width={4} height={4} />
+                </svg>
+                空心圈是最稳的那一遍，蓝方块是最快的；点折线听那一遍的录音
+              </p>
               {segAudioNote !== null && (
                 <p className="song-seg-note" role="status">
                   {segAudioNote}

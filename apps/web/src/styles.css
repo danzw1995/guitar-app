@@ -7559,6 +7559,35 @@ button.steady-best-tag:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* 曲线标记的图例（v0.200.0）：放曲线下方，别压着贴边的标记 */
+.song-seg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.song-seg-legend svg {
+  width: 20px;
+  height: 10px;
+  flex: none;
+  overflow: visible;
+}
+
+.song-seg-legend circle.song-seg-key-best {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+
+.song-seg-legend rect.song-seg-key-fast {
+  fill: var(--blue);
+  opacity: 0.85;
+}
+
 /* 这一段逐次的速度（v0.195.0）：贴在行尾，一眼看出有没有往上走 */
 .song-seg-curve {
   flex: none;

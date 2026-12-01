@@ -2074,6 +2074,23 @@ expect(
   })(),
 );
 
+expect(
+  "曲线的图例排在列表下面、一行小字，两种标记都画得出来 (v0.200.0)",
+  (() => {
+    const legend = anyDecls(".song-seg-legend");
+    const svg = anyDecls(".song-seg-legend svg");
+    const best = anyDecls(".song-seg-legend circle.song-seg-key-best");
+    const fast = anyDecls(".song-seg-legend rect.song-seg-key-fast");
+    return (
+      (legend.get("display") || "") === "flex" &&
+      Number.parseInt(legend.get("font-size") || "0", 10) <= 12 &&
+      (svg.get("overflow") || "") === "visible" &&
+      (best.get("fill") || "") === "none" &&
+      (fast.get("fill") || "") === "var(--blue)"
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }
