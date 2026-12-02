@@ -7776,7 +7776,7 @@ try {
       v193Stats.count >= 1 &&
       v193Stats.group.includes("小星星") &&
       v193Stats.first.includes("第 2–3 小节") &&
-      v193Stats.first.includes("4 次 · 最近一次 11-28") &&
+      v193Stats.first.includes("4 次") &&
       String(v193Jump.hash).includes("#songs") &&
       v193Jump.from === "2" &&
       v193Jump.to === "3" &&
@@ -7837,7 +7837,7 @@ try {
       v194Groups.titles[0].includes("圈着练过 5 次") &&
       v194Groups.titles[1].includes("欢乐颂") &&
       v194Groups.first.includes("第 2–3 小节") &&
-      v194Groups.first.includes("4 次 · 最近一次 11-28") &&
+      v194Groups.first.includes("4 次") &&
       v194Groups.pace.includes("92 BPM（比上次快 8）") &&
       v194Drop.rows === 2 &&
       v194Drop.history === 1 &&
@@ -8064,7 +8064,7 @@ try {
   // v0.200.0：图例排在曲线下方、行里写「最近一次」、标记都留在框里
   const v200Bits = JSON.parse(
     plain(
-      js("(() => { const legend = document.querySelector('.song-seg-legend'); const meta = document.querySelector('.song-seg-row .muted')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''; const spots = [...document.querySelectorAll('.song-seg-item')].map((item) => { const circle = item.querySelector('circle.song-seg-best'); const rect = item.querySelector('rect.song-seg-fast'); return { cx: Number(circle?.getAttribute('cx') ?? 0), cy: Number(circle?.getAttribute('cy') ?? 0), x: Number(rect?.getAttribute('x') ?? 0), y: Number(rect?.getAttribute('y') ?? 0), hasCircle: circle !== null, hasRect: rect !== null }; }); return JSON.stringify({ legend: legend === null ? '' : legend.textContent.replace(/\\s+/g, ' ').trim(), meta, spots }); })()"),
+      js("(() => { const legend = document.querySelector('.song-seg-legend'); const meta = document.querySelector('.song-seg-last')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''; const spots = [...document.querySelectorAll('.song-seg-item')].map((item) => { const circle = item.querySelector('circle.song-seg-best'); const rect = item.querySelector('rect.song-seg-fast'); return { cx: Number(circle?.getAttribute('cx') ?? 0), cy: Number(circle?.getAttribute('cy') ?? 0), x: Number(rect?.getAttribute('x') ?? 0), y: Number(rect?.getAttribute('y') ?? 0), hasCircle: circle !== null, hasRect: rect !== null }; }); return JSON.stringify({ legend: legend === null ? '' : legend.textContent.replace(/\\s+/g, ' ').trim(), meta, spots }); })()"),
     ),
   );
   js("(() => { document.querySelector('.song-seg-mute-row')?.click(); return 'ok'; })()");
@@ -8085,7 +8085,7 @@ try {
   await sleep(400);
   const v198Go = JSON.parse(
     plain(
-      js("(() => { const go = document.querySelector('.song-seg-day-go'); const label = go?.getAttribute('aria-label') ?? ''; go?.click(); return JSON.stringify({ exists: go !== null, label }); })()"),
+      js("(() => { const group = document.querySelector('.song-seg-group'); const list = [...(group?.querySelectorAll('.song-seg-day-go') ?? [])]; const go = list[list.length - 1]; const label = go?.getAttribute('aria-label') ?? ''; go?.click(); return JSON.stringify({ exists: go !== undefined, label }); })()"),
     ),
   );
   await sleep(1500);
@@ -8113,6 +8113,45 @@ try {
   const v200WholeFollow = JSON.parse(
     plain(
       js("(() => ({ speed: document.querySelector('.follow input[aria-label=\"跟练速度（每分钟拍数）\"]')?.value ?? '', looping: document.querySelectorAll('.follow-loop-note').length }))()"),
+    ),
+  );
+  // 先回统计页：前面「整首」那一步已经把页面带到曲目页了
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1200);
+  // v0.201.0：点「最近一次」去看那天、图例能只留一种标记、这周没练的日子灰着列出来
+  js("(() => { document.querySelector('.song-seg-last')?.click(); return 'ok'; })()");
+  await sleep(500);
+  const v201Last = JSON.parse(
+    plain(
+      js("(() => ({ text: document.querySelector('.song-seg-last')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', heat: document.querySelector('#heat-detail') !== null }))()"),
+    ),
+  );
+  js("(() => { document.querySelectorAll('.song-seg-key')[0]?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v201Best = JSON.parse(
+    plain(
+      js("(() => ({ best: document.querySelectorAll('circle.song-seg-best').length, fast: document.querySelectorAll('rect.song-seg-fast').length, on: document.querySelector('.song-seg-key.on')?.textContent?.trim() ?? '' }))()"),
+    ),
+  );
+  js("(() => { document.querySelectorAll('.song-seg-key')[1]?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v201Fast = JSON.parse(
+    plain(
+      js("(() => ({ best: document.querySelectorAll('circle.song-seg-best').length, fast: document.querySelectorAll('rect.song-seg-fast').length, on: document.querySelector('.song-seg-key.on')?.textContent?.trim() ?? '' }))()"),
+    ),
+  );
+  js("(() => { document.querySelectorAll('.song-seg-key')[1]?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v201Both = JSON.parse(
+    plain(
+      js("(() => ({ best: document.querySelectorAll('circle.song-seg-best').length, fast: document.querySelectorAll('rect.song-seg-fast').length }))()"),
+    ),
+  );
+  js("(() => { const weeks = [...document.querySelectorAll('.song-seg-week')]; weeks[0]?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v201Rest = JSON.parse(
+    plain(
+      js("(() => ({ rest: document.querySelectorAll('.song-seg-week-rest').length, days: document.querySelectorAll('.song-seg-week-list li').length, text: document.querySelector('.song-seg-week-rest')?.textContent?.trim() ?? '', button: document.querySelector('.song-seg-week-rest button') !== null }))()"),
     ),
   );
   js("(() => { localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk46.rhythm') ?? '{}'); return 'ok'; })()");
@@ -8156,6 +8195,29 @@ try {
       v200Bits.legend.slice(0, 18) + "」 · 行「" + v200Bits.meta.slice(0, 16) + "」 · 整首「" +
       v200Whole.label + " / " + v200WholeFollow.speed + " BPM / 循环 " +
       String(v200WholeFollow.looping) + "」）",
+  );
+
+  log(
+    v201Last.text.includes("最近一次") &&
+      v201Last.heat &&
+      v201Best.on === "最稳" &&
+      v201Best.best >= 1 &&
+      v201Best.fast === 0 &&
+      v201Fast.on === "最快" &&
+      v201Fast.best === 0 &&
+      v201Fast.fast >= 1 &&
+      v201Both.best >= 1 &&
+      v201Both.fast >= 1 &&
+      v201Rest.rest >= 3 &&
+      v201Rest.days === 7 &&
+      v201Rest.text.includes("没练") &&
+      !v201Rest.button,
+    "统计页：「最近一次」点开就是那天 · 图例能只留一种标记 · 没练的日子灰着列出来（" +
+      "「" + v201Last.text.slice(0, 14) + "」 · 只留最稳 " + String(v201Best.best) + "/" +
+      String(v201Best.fast) + " · 只留最快 " + String(v201Fast.best) + "/" +
+      String(v201Fast.fast) + " · 两个都画 " + String(v201Both.best) + "/" +
+      String(v201Both.fast) + " · 没练 " + String(v201Rest.rest) + " 天 / 共 " +
+      String(v201Rest.days) + " 天 · 「" + v201Rest.text.slice(0, 12) + "」）",
   );
 
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);

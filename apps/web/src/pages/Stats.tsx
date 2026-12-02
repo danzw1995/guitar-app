@@ -488,13 +488,13 @@ export default function Stats() {
       const total = row.segHistory.reduce((sum, seg) => sum + (seg.times ?? 1), 0);
       // 这一首最近七天练了多久（v0.195.0）：只在练过的日子上累加
       const week = minutesInDays(row.days, weekStart, today);
-      // 点开「这周 X 分钟」看的那几条（v0.196.0）
-      const weekDays = row.days
-        .filter((item) => item.date >= weekStart && item.date <= today)
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .map((item) => {
+      // 点开「这周 X 分钟」看的那几条（v0.196.0）；没练的日子也列出来（v0.201.0），看得出断了哪几天
+      const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)).map(
+        (date) => {
+          const dayPoint = row.days.find((item) => item.date === date);
+          const minutes = dayPoint?.minutes ?? 0;
           // 那天最快的一条（v0.198.0）：点「圈回」直接按它那一段走，不用先去热力图看
-          const sameDay = row.runSteady.filter((point) => point.date === item.date);
+          const sameDay = row.runSteady.filter((point) => point.date === date);
           const fastest = sameDay.reduce<{ bpm: number; from?: number; to?: number } | null>(
             (fast, point) =>
               fast === null || point.bpm >= fast.bpm
@@ -517,8 +517,17 @@ export default function Stats() {
               : fallback === undefined
                 ? undefined
                 : { from: fallback.from, to: fallback.to };
-          return { ...item, fastest, range, whole: fastest !== null && !hasRange };
-        });
+          return {
+            date,
+            minutes,
+            fastest,
+            range,
+            whole: fastest !== null && !hasRange,
+            // 没练的日子（v0.201.0）：灰着列出来，但点不进去也不给「圈回」
+            rest: minutes <= 0 && fastest === null,
+          };
+        },
+      );
       return { song: row.song, rows, total, week, weekDays };
     })
     .filter((group) => group.rows.length > 0)
@@ -529,6 +538,8 @@ export default function Stats() {
   const [openWeek, setOpenWeek] = useState<string | null>(null);
   /** 刚恢复的那一段（v0.197.0）：标一下「刚恢复」，六秒后自己消失。 */
   const [justRestored, setJustRestored] = useState<string | null>(null);
+  /** 只画一种标记（v0.201.0）：「both」两个都画；「best」只画空心圈；「fast」只画蓝方块。 */
+  const [markFilter, setMarkFilter] = useState<"both" | "best" | "fast">("both");
   useEffect(() => {
     if (justRestored === null) return;
     const timer = window.setTimeout(() => setJustRestored(null), 6000);
@@ -2089,6 +2100,14 @@ export default function Stats() {
                       <ul className="song-seg-week-list" data-seg-week={group.song.id}>
                         {group.weekDays.map((item) => {
                           const dayRange = item.range;
+                          // 没练的日子只占一行灰字（v0.201.0）：一眼看出断了哪几天
+                          if (item.rest) {
+                            return (
+                              <li key={item.date} className="song-seg-week-rest" data-seg-rest="">
+                                <span>{item.date.slice(5)} · 没练</span>
+                              </li>
+                            );
+                          }
                           return (
                             <li key={item.date}>
                               <button
@@ -2097,7 +2116,8 @@ export default function Stats() {
                                 title="点一下看那天练了什么"
                                 onClick={() => openDay(item.date)}
                               >
-                                {item.date.slice(5)} · {Math.round(item.minutes)} 分钟
+                                {item.date.slice(5)} ·{" "}
+                                {item.minutes > 0 ? `${Math.round(item.minutes)} 分钟` : "不到一分钟"}
                               </button>
                               {(dayRange !== undefined || item.fastest !== null) && (
                                 <button
@@ -2170,9 +2190,12 @@ export default function Stats() {
                         });
                         const bestSpot = bestDot === undefined ? undefined : inside(bestDot);
                         const fastSpot = fastDot === undefined ? undefined : inside(fastDot);
+                        // 只画一种标记时（v0.201.0）另一个不画、也不参与错开
+                        const bestShow = markFilter !== "fast";
+                        const fastShow = markFilter !== "best";
                         // 最快与最稳落在同一天时错开画（v0.199.0）：方块往右上挪 2.6；
                         // 那条线贴着顶边时改成往下挪，否则方块会被 viewBox 裁掉上半截。
-                        const fastStacked = fastIndex >= 0 && fastIndex === bestIndex;
+                        const fastStacked = fastShow && bestShow && fastIndex >= 0 && fastIndex === bestIndex;
                         // 错开 3.6：比圈半径 2.8 再远一点，否则方块会压在圈里面（v0.200.0）；
                         // 靠边时换相反方向，两边都贴边就只往内挪
                         const fastBaseX = fastSpot?.x ?? 0;
@@ -2201,10 +2224,7 @@ export default function Stats() {
                               }
                             >
                               <span>第 {range} 小节</span>
-                              <span className="muted">
-                                {item.seg.times ?? 1} 次 · 最近一次{" "}
-                                {(lastRun?.date ?? item.seg.at).slice(5)}
-                              </span>
+                              <span className="muted">{item.seg.times ?? 1} 次</span>
                               {justRestored === `${group.song.id}-${item.seg.from}-${item.seg.to}` && (
                                 <span className="song-seg-just">刚恢复</span>
                               )}
@@ -2220,6 +2240,15 @@ export default function Stats() {
                                         : "（跟上次一样快）"}
                                 </span>
                               )}
+                            </button>
+                            {/* 点这一小段最近练的那天（v0.201.0）：直接看热力图里那天练了什么 */}
+                            <button
+                              type="button"
+                              className="song-seg-last"
+                              title="点一下看那天练了什么"
+                              onClick={() => openDay(lastRun?.date ?? item.seg.at)}
+                            >
+                              最近一次 {(lastRun?.date ?? item.seg.at).slice(5)}
                             </button>
                             {spark !== null && lastDot !== null && firstRun !== undefined && (
                               <svg
@@ -2244,7 +2273,7 @@ export default function Stats() {
                               >
                                 <title>点一下听那一遍的录音（判稳时勾过「录下来」才有）</title>
                                 <path d={spark.d} />
-                                {bestSpot !== undefined && (
+                                {bestSpot !== undefined && bestShow && (
                                   <circle
                                     className="song-seg-best"
                                     cx={bestSpot.x}
@@ -2252,7 +2281,7 @@ export default function Stats() {
                                     r={2.8}
                                   />
                                 )}
-                                {fastSpot !== undefined && (
+                                {fastSpot !== undefined && fastShow && (
                                   <rect
                                     className="song-seg-fast"
                                     x={fastX - 2}
@@ -2291,14 +2320,43 @@ export default function Stats() {
                   </section>
                 ))}
               </div>
-              {/* 图例放在曲线下方（v0.200.0）：标记贴着上下边时，压在曲线里会看不清 */}
-              <p className="song-seg-legend" data-seg-legend="">
+              {/* 图例放在曲线下方（v0.200.0）：标记贴着上下边时，压在曲线里会看不清；
+                  点一下只画一种（v0.201.0） */}
+              <div className="song-seg-legend" data-seg-legend="">
                 <svg viewBox="0 0 20 10" aria-hidden="true">
                   <circle className="song-seg-key-best" cx={5} cy={5} r={2.8} />
                   <rect className="song-seg-key-fast" x={12} y={3} width={4} height={4} />
                 </svg>
-                空心圈是最稳的那一遍，蓝方块是最快的；点折线听那一遍的录音
-              </p>
+                <button
+                  type="button"
+                  className={`song-seg-key${markFilter === "best" ? " on" : ""}`}
+                  aria-pressed={markFilter === "best"}
+                  title="只在图上留空心圈（最稳那一遍）"
+                  onClick={() =>
+                    setMarkFilter((current) => (current === "best" ? "both" : "best"))
+                  }
+                >
+                  最稳
+                </button>
+                <button
+                  type="button"
+                  className={`song-seg-key${markFilter === "fast" ? " on" : ""}`}
+                  aria-pressed={markFilter === "fast"}
+                  title="只在图上留蓝方块（最快那一边）"
+                  onClick={() =>
+                    setMarkFilter((current) => (current === "fast" ? "both" : "fast"))
+                  }
+                >
+                  最快
+                </button>
+                <span className="muted">
+                  {markFilter === "both"
+                    ? "空心圈是最稳的那一遍，蓝方块是最快的；点折线听那一遍的录音"
+                    : markFilter === "best"
+                      ? "现在只画空心圈（最稳的那一遍），再点一次两个都画"
+                      : "现在只画蓝方块（最快的那一遍），再点一次两个都画"}
+                </span>
+              </div>
               {segAudioNote !== null && (
                 <p className="song-seg-note" role="status">
                   {segAudioNote}

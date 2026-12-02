@@ -1973,7 +1973,8 @@ expect(
     const row = anyDecls(".song-seg-row");
     return (
       Number.parseInt(row.get("min-height") || "0", 10) >= 40 &&
-      (row.get("width") || "") === "100%" &&
+      // v0.201.0 起行尾多了「最近一次」按钮，行改成 flex 撑开，不再是写死的 100%
+      (row.get("flex") || "").startsWith("1 1") &&
       (row.get("cursor") || "") === "pointer"
     );
   })(),
@@ -2087,6 +2088,24 @@ expect(
       (svg.get("overflow") || "") === "visible" &&
       (best.get("fill") || "") === "none" &&
       (fast.get("fill") || "") === "var(--blue)"
+    );
+  })(),
+);
+
+expect(
+  "「最近一次」点得动、图例两枚能切换、没练的日子是灰的 (v0.201.0)",
+  (() => {
+    const last = anyDecls(".song-seg-last");
+    const key = anyDecls(".song-seg-key");
+    const on = anyDecls(".song-seg-key.on");
+    const rest = anyDecls(".song-seg-week-rest");
+    return (
+      Number.parseInt(last.get("min-height") || "0", 10) >= 40 &&
+      (last.get("cursor") || "") === "pointer" &&
+      (last.get("text-decoration") || "").includes("underline") &&
+      Number.parseInt(key.get("min-height") || "0", 10) >= 40 &&
+      (on.get("color") || "") === "var(--accent)" &&
+      Number.parseFloat(rest.get("opacity") || "1") <= 0.6
     );
   })(),
 );

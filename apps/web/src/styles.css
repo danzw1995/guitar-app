@@ -7453,13 +7453,18 @@ button.steady-best-tag:hover {
 /* v0.194.0：按曲目分组，每行右边多一枚「划掉这段」 */
 .song-seg-groups {
   display: grid;
+  /* 列宽必须能收缩（v0.201.0）：行尾多了「最近一次」，minmax(auto,1fr) 会按内容撑宽、把日期顶出面板 */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 0 0 12px;
+  min-width: 0;
 }
 
 .song-seg-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+  min-width: 0;
 }
 
 .song-seg-song {
@@ -7472,9 +7477,76 @@ button.steady-best-tag:hover {
 .song-seg-item {
   position: relative;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
+
+/* 「最近一次 12-01」能点（v0.201.0）：直接看热力图里那天练了什么 */
+.song-seg-last {
+  flex: none;
+  white-space: nowrap;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.song-seg-last:hover,
+.song-seg-last:focus-visible {
+  color: var(--accent);
+}
+
+.song-seg-last:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 这周没练的那几天（v0.201.0）：灰着占位，看得出断了哪几天 */
+.song-seg-week-rest {
+  color: var(--muted);
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 图例里那两枚「只画这一种」（v0.201.0） */
+.song-seg-key {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.song-seg-key:hover,
+.song-seg-key:focus-visible {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.song-seg-key.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.song-seg-key:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 
 /* 「这周 12 分钟 / 3 天」做得能点（v0.196.0）：点开看是哪几天练的 */
 .song-seg-week {
@@ -7710,7 +7782,9 @@ button.steady-best-tag:hover {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 10px;
-  width: 100%;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
   min-height: 40px;
   padding: 8px 46px 8px 10px;
   border: 1px solid var(--line);
@@ -7838,4 +7912,27 @@ button.steady-best-tag:hover {
   color: var(--accent);
   font-size: 12px;
   white-space: nowrap;
+}
+
+/* 手机上「最近一次」挤不进同一行（v0.201.0）：行自己占一行，日期和折线排到第二行 */
+@media (max-width: 720px) {
+  .song-seg-item {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-left: 2px;
+  }
+
+  .song-seg-row {
+    flex: 1 1 100%;
+  }
+
+  .song-seg-last {
+    order: 2;
+    margin-left: 2px;
+  }
+
+  .song-seg-curve {
+    order: 3;
+    margin-left: auto;
+  }
 }
