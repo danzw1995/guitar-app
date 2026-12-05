@@ -472,6 +472,13 @@ export default function Stats() {
   const shownMakeups = onlyMakeupLeft
     ? weekMakeups.filter((item) => item.done !== true)
     : weekMakeups;
+  // 本周最该补的一天（v0.208.0）：这七天里过去、且一分钟都没记的最早那天；
+  // 补哪首挑最近练得最多的那首，练熟了再换
+  const weekDates = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const weekGap =
+    weekDates.find((date) => date <= today && (practiceLog[date]?.minutes ?? 0) <= 0) ?? null;
+  const gapSong =
+    [...songRows].sort((a, b) => b.sessions - a.sessions)[0]?.song ?? SONGS[0];
   const makeupDone = makeupCount - makeupLeft;
   const songSegGroups = songRows
     .map((row) => {
@@ -1815,6 +1822,33 @@ export default function Stats() {
           </span>
         </p>
         <p className="heat-hint">点一格看那天练了什么</p>
+        {/* 本周最该补的一天（v0.208.0）：热力图空着的那几天和补账连起来说一句话，
+            省得自己一格一格找「哪天没练」 */}
+        {weekGap !== null && (
+          <p className="heat-gap">
+            本周最该补的一天：
+            <button
+              type="button"
+              className="heat-gap-day"
+              title="看那天练了什么"
+              onClick={() => openDay(weekGap)}
+            >
+              {weekGap.slice(5)} {WEEKDAYS[weekdayIndex(weekGap)]}
+            </button>
+            <button
+              type="button"
+              className="heat-gap-go"
+              title={`补一首「${gapSong.title}」整首连弹`}
+              onClick={() => {
+                addMakeup(gapSong.id, weekGap);
+                setMakeupBump((value) => value + 1);
+                goTo("songs", undefined, { run: gapSong.id });
+              }}
+            >
+              补一首
+            </button>
+          </p>
+        )}
 
         {day && (
           <div className="heat-detail" id="heat-detail">
@@ -2144,6 +2178,26 @@ export default function Stats() {
                   )}
                   {shownMakeups.map((item) => {
                     const song = SONGS.find((entry) => entry.id === item.songId);
+                    // 那一天圈着练的是哪一段（v0.208.0）：补账只记了日期和曲目，
+                    // 段信息还在跟练记录里——同一天写过 segHistory 的就按那段进去，
+                    // 没写过才退回整首
+                    const daySeg = songRows
+                      .find((row) => row.song.id === item.songId)
+                      ?.segHistory.find((seg) => seg.at === item.date);
+                    const enter = (): void => {
+                      if (song === undefined) return;
+                      goTo(
+                        "songs",
+                        undefined,
+                        daySeg === undefined
+                          ? { run: song.id }
+                          : {
+                              run: song.id,
+                              from: String(daySeg.from),
+                              to: String(daySeg.to),
+                            },
+                      );
+                    };
                     return (
                       <li key={`${item.date}-${item.songId}`} className="song-seg-makeup-row">
                         <span className="song-seg-makeup-date">{item.date.slice(5)}</span>
@@ -2154,8 +2208,12 @@ export default function Stats() {
                           <button
                             type="button"
                             className="song-seg-makeup-name"
-                            title={`进「${song.title}」整首连弹`}
-                            onClick={() => goTo("songs", undefined, { run: song.id })}
+                            title={
+                              daySeg === undefined
+                                ? `进「${song.title}」整首连弹`
+                                : `按 ${item.date.slice(5)} 圈的第 ${daySeg.from}–${daySeg.to} 小节练`
+                            }
+                            onClick={enter}
                           >
                             {song.title}
                           </button>
@@ -2491,6 +2549,30 @@ export default function Stats() {
                                     deltaBpm !== null && deltaBpm < 0 && deltaBpm === worstDrop;
                                   return (
                                   <li key={run.date} className="song-seg-run-item">
+                                    {/* 「最慢一遍」单独是个按钮（v0.208.0）：点它跟点整行是同一个动作，
+                                        但它自己也能聚焦——停在键盘上时看得见停在哪儿 */}
+                                    {slowest && (
+                                      <button
+                                        type="button"
+                                        className="song-seg-run-slow-btn"
+                                        title="点一下：按这一天的速度只练这一段"
+                                        onClick={() =>
+                                          goTo("songs", undefined, {
+                                            run: group.song.id,
+                                            bpm: String(run.bpm),
+                                            from: String(item.seg.from),
+                                            to: String(item.seg.to),
+                                          })
+                                        }
+                                      >
+                                        <span
+                                          className="song-seg-run-slow"
+                                          title="这一遍比上一遍慢得最多"
+                                          aria-hidden="true"
+                                        />
+                                        <span className="song-seg-run-slow-tag">最慢一遍</span>
+                                      </button>
+                                    )}
                                     {/* 点一次直接按那天的速度与区间开练（v0.204.0）：记录都在这儿了，
                                         不必再回曲目页选段、改速度 */}
                                     <button
@@ -2506,16 +2588,6 @@ export default function Stats() {
                                         })
                                       }
                                     >
-                                      {slowest && (
-                                        <>
-                                          <span
-                                            className="song-seg-run-slow"
-                                            title="这一遍比上一遍慢得最多"
-                                            aria-hidden="true"
-                                          />
-                                          <span className="song-seg-run-slow-tag">最慢一遍</span>
-                                        </>
-                                      )}
                                       {run.date.slice(5)} · {run.bpm} BPM · ±
                                       {Math.round(run.stdevMs)} 毫秒
                                       {deltaBpm !== null && deltaBpm !== 0 && (

@@ -2218,6 +2218,21 @@ expect(
   })(),
 );
 
+expect(
+  "「最慢一遍」是能聚焦的按钮、本周最该补的那天一行两个入口 (v0.208.0)",
+  (() => {
+    const slow = anyDecls(".song-seg-run-slow-btn");
+    const day = anyDecls(".heat-gap-day");
+    const go = anyDecls(".heat-gap-go");
+    return (
+      (slow.get("cursor") || "") === "pointer" &&
+      Number.parseInt(slow.get("min-height") || "0", 10) >= 40 &&
+      Number.parseInt(day.get("min-height") || "0", 10) >= 40 &&
+      (go.get("color") || "").includes("var(--accent)")
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

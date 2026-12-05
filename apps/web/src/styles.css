@@ -7628,6 +7628,73 @@ button.steady-best-tag:hover {
   vertical-align: 1px;
 }
 
+/* 「最慢一遍」单独一颗按钮（v0.208.0）：点它和点整行是同一个动作，但键盘上也停得住 */
+.song-seg-run-slow-btn {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--red);
+  font: inherit;
+  cursor: pointer;
+}
+
+.song-seg-run-slow-btn:hover {
+  border-color: var(--red);
+}
+
+.song-seg-run-slow-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* 本周最该补的一天（v0.208.0）：一行说完「哪天 + 补哪首」 */
+.heat-gap {
+  /* 它是 .heat 这个两列网格的子项（v0.208.0）：不跨列的话会占住左边那列「一二三」，
+     把整张热力图连同文档一起撑宽（390 → 493） */
+  grid-column: 1 / -1;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.heat-gap-day,
+.heat-gap-go {
+  min-height: 40px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.heat-gap-day {
+  color: var(--text);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.heat-gap-go {
+  color: var(--accent);
+}
+
+.heat-gap-day:hover,
+.heat-gap-go:hover {
+  border-color: currentColor;
+}
+
+.heat-gap-day:focus-visible,
+.heat-gap-go:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
 /* 「最慢一遍」写出来（v0.207.0）：手机上没有 hover，只靠红点说不清是什么 */
 .song-seg-run-slow-tag {
   margin-right: 6px;

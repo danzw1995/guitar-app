@@ -8520,6 +8520,57 @@ try {
       " 行「" + (v207.rows[0] || "").slice(0, 20) + "」 · 标签「" + (v207Slow.tags[0] || "") + "」）",
   );
 
+  // 18au：补账点曲名按那天圈的那段进、本周最该补的一天能点（v0.208.0）
+  js(
+    "(() => { const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); }; localStorage.setItem('guitar.rhythm.v1', JSON.stringify({ 'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: day(2), title: '小星星 · 整首连弹', wholeRuns: 1, segHistory: [{ from: 2, to: 3, at: day(2), times: 2 }], steadyHistory: [] } })); localStorage.setItem('guitar.makeups.v1', JSON.stringify([{ date: day(2), songId: 'song-star' }])); return 'ok'; })()",
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  const v208Gap = JSON.parse(
+    plain(
+      js(
+        "(() => ({ day: document.querySelector('.heat-gap-day')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', go: document.querySelector('.heat-gap-go')?.textContent?.trim() ?? '' }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.heat-gap-go')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v208GapGo = JSON.parse(
+    plain(
+      js(
+        "(() => ({ hash: location.hash, head: document.querySelector('.follow h3')?.textContent?.trim() ?? '', makeups: (JSON.parse(localStorage.getItem('guitar.makeups.v1') || '[]') || []).length }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.app-tab, nav.tabs button')?.click(); return 'ok'; })()");
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1000);
+  js("(() => { document.querySelector('.song-seg-makeup')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { document.querySelector('.song-seg-makeup-name')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v208Seg = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ hash: location.hash, from: document.querySelector('.follow select[aria-label*=\"循环从\"]')?.value ?? '', to: document.querySelector('.follow select[aria-label*=\"循环到\"]')?.value ?? '' }))()",
+      ),
+    ),
+  );
+  js("(() => { localStorage.removeItem('guitar.makeups.v1'); return 'ok'; })()");
+  log(
+    v208Gap.day.length > 0 &&
+      v208Gap.go === "补一首" &&
+      v208GapGo.hash.startsWith("#songs") &&
+      v208GapGo.head.includes("整首连弹") &&
+      v208GapGo.makeups >= 1 &&
+      v208Seg.hash.startsWith("#songs") &&
+      v208Seg.from === "2" &&
+      v208Seg.to === "3",
+    "统计页：补账按那天圈的那段进 · 本周最该补的一天能点（" +
+      "那天「" + v208Gap.day + "」 · 补一首「" + v208GapGo.head + "」 · 补账 " +
+      String(v208GapGo.makeups) + " 条 · 圈住 " + v208Seg.from + "–" + v208Seg.to + "）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {
