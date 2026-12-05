@@ -643,6 +643,17 @@ export default function Practice() {
       )[0] ?? null
     );
   }, [records, today]);
+  // 补哪一首（v0.211.0）：默认最近练过的那首，下拉里按「最近练过」排
+  const [gapPick, setGapPick] = useState<string | null>(null);
+  const gapOptions = useMemo(
+    () =>
+      [...SONGS].sort((a, b) =>
+        (records[`${b.id}-run`]?.lastAt ?? "").localeCompare(records[`${a.id}-run`]?.lastAt ?? ""),
+      ),
+    [records],
+  );
+  const gapPickSong =
+    gapOptions.find((song) => song.id === gapPick) ?? gapSong ?? gapOptions[0] ?? null;
 
   const day: DayLog | undefined = log[today];
   const done = new Set(day?.done ?? []);
@@ -876,13 +887,29 @@ export default function Practice() {
             本周最该补的一天：<b>{gapDay.slice(5)}</b>{" "}
             {WEEKDAYS[weekdayIndex(gapDay)]}
           </span>
+          {/* 补哪一首（v0.211.0）：默认最近练过的那首，也能换 */}
+          <label className="practice-gap-field">
+            <span className="practice-gap-label">补</span>
+            <select
+              className="practice-gap-select"
+              aria-label="补哪一首"
+              value={gapPickSong.id}
+              onChange={(event) => setGapPick(event.target.value)}
+            >
+              {gapOptions.map((song) => (
+                <option key={song.id} value={song.id}>
+                  {song.title}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             className="btn-quiet practice-gap-go"
-            title={`补一首「${gapSong.title}」整首连弹`}
+            title={`补一首「${gapPickSong.title}」整首连弹`}
             onClick={() => {
-              addMakeup(gapSong.id, gapDay);
-              goTo("songs", undefined, { run: gapSong.id });
+              addMakeup(gapPickSong.id, gapDay);
+              goTo("songs", undefined, { run: gapPickSong.id });
             }}
           >
             补一首

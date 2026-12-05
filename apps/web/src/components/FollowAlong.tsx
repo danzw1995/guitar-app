@@ -73,6 +73,8 @@ export interface FollowAlongProps {
     seg?: { from: number; to: number };
     /** 整首从头走到底了没有（v0.180.0）：没圈段、没提前停才算「走通」。 */
     complete: boolean;
+    /** 这一遍走到第几小节（v0.211.0）：没走完时记下来，补账里就能说「上次停在哪」 */
+    reachedBar: number;
   }) => void;
   onClose: () => void;
   /** 点了「只练这一处」（v0.113.0）：父组件记一笔「这一处单独练过几次」。 */
@@ -750,6 +752,7 @@ export default function FollowAlong({
       hardest: hardest ?? undefined,
       seg: loopOn ? { from: loopStart, to: loopEnd } : undefined,
       complete: !loopOn && !countingIn && maxBarRef.current >= totalBars,
+      reachedBar: Math.max(1, Math.min(totalBars, maxBarRef.current)),
     });
     setDone({ bpm, hardest, spots, roundIndex: rounds.index, roundBefore: rounds.lastBpm });
     // 这一轮也记进轮次流水（v0.171.0）：看得出「不加码这几轮稳了没有」

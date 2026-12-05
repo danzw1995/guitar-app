@@ -305,7 +305,12 @@ export default function Songs() {
     saveRhythm(next);
   }
 
-  function record(result: { bpm: number; minutes: number; complete: boolean }): void {
+  function record(result: {
+    bpm: number;
+    minutes: number;
+    complete: boolean;
+    reachedBar?: number;
+  }): void {
     if (!target) return;
     const previous = records[target.id];
     const wholeRuns = (previous?.wholeRuns ?? 0) + (result.complete ? 1 : 0);
@@ -337,6 +342,15 @@ export default function Songs() {
         days,
         ...(wholeRuns > 0 ? { wholeRuns } : {}),
         ...(wholeHistory.length ? { wholeHistory } : {}),
+        // 停在哪一节（v0.211.0）：走通就清掉；没走完只记比上次更靠后的那一次
+        ...(result.complete
+          ? {}
+          : {
+              lastBar: Math.max(
+                previous?.lastBar ?? 0,
+                result.reachedBar ?? previous?.lastBar ?? 1,
+              ),
+            }),
       },
     };
     setRecords(next);

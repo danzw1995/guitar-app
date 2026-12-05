@@ -421,6 +421,8 @@ export default function Stats() {
       muteSegs: run?.muteSegs ?? [],
       /** 这一首每天练了多久（v0.195.0）：分组小标题算「这周练了多少分钟」。 */
       days: run?.days ?? [],
+      /** 上次停在第几小节（v0.211.0）：补账里「没走完」的那几笔可以直接说。 */
+      lastBar: run?.lastBar,
       best,
       sessions,
       lastAt,
@@ -600,9 +602,18 @@ export default function Stats() {
   const segAudioRef = useRef<HTMLAudioElement | null>(null);
   /** 每次点折线换一个号（v0.196.0）：上一遍的 play/ended 回调晚到时别改掉这一遍的文案。 */
   const segAudioToken = useRef(0);
+  /** 正在循环的那一拍（v0.211.0）：键是 `${song.id}-${date}`，切面板时一起停。 */
+  const [beatLoop, setBeatLoop] = useState<{ key: string; beat: number } | null>(null);
+  const beatLoopRef = useRef<HTMLAudioElement | null>(null);
+  const stopBeatLoop = (): void => {
+    beatLoopRef.current?.pause();
+    beatLoopRef.current = null;
+    setBeatLoop(null);
+  };
   useEffect(
     () => () => {
       segAudioRef.current?.pause();
+      beatLoopRef.current?.pause();
     },
     [],
   );
@@ -662,6 +673,7 @@ export default function Stats() {
    * 放一拍多一点。没有录音就直说，别给人一个没声音的按钮。
    */
   const playBeatAudio = (title: string, date: string, bpm: number, beatIndex: number): void => {
+    stopBeatLoop();
     const token = segAudioToken.current + 1;
     segAudioToken.current = token;
     const run = loadRuns().find((item) => item.date === date && Math.round(item.bpm) === bpm);
@@ -699,6 +711,48 @@ export default function Stats() {
       if (segAudioToken.current !== token) return;
       setSegAudioNote(`${where}的录音放不出来——浏览器没让放。`);
     });
+  };
+
+  /**
+   * 循环那一拍（v0.211.0）：同一拍反复放，手上跟着摆，不用一下一下点。
+   * 到结尾就把播放头拨回起点，比 `audio.loop` 精确（loop 会把整段文件循环）。
+   */
+  const toggleBeatLoop = (
+    key: string,
+    title: string,
+    date: string,
+    bpm: number,
+    beatIndex: number,
+  ): void => {
+    const looping = beatLoop?.key === key && beatLoop.beat === beatIndex;
+    stopBeatLoop();
+    if (looping) return;
+    const run = loadRuns().find((item) => item.date === date && Math.round(item.bpm) === bpm);
+    const where = `「${title} · ${date.slice(5)}」`;
+    if (run?.audio === undefined) {
+      setSegAudioNote(`${where}那一遍没存录音——判稳时在面板里勾上「录下来」才有。`);
+      return;
+    }
+    const token = segAudioToken.current + 1;
+    segAudioToken.current = token;
+    const audio = new Audio(run.audio);
+    const beatSeconds = 60 / Math.max(40, bpm);
+    const start = Math.max(0, beatIndex * beatSeconds - 0.25);
+    const end = start + beatSeconds + 0.45;
+    audio.addEventListener("timeupdate", () => {
+      if (audio.currentTime >= end) audio.currentTime = start;
+    });
+    audio.addEventListener("loadedmetadata", () => {
+      audio.currentTime = start;
+    }, { once: true });
+    beatLoopRef.current = audio;
+    audio.play().catch(() => {
+      if (segAudioToken.current !== token) return;
+      setBeatLoop(null);
+      setSegAudioNote(`${where}的录音放不出来——浏览器没让放。`);
+    });
+    setBeatLoop({ key, beat: beatIndex });
+    setSegAudioNote(`${where}正在循环第 ${beatIndex + 1} 拍。`);
   };
 
   // 和弦转换：四组进行各自练到多快（`guitar.chords.v1`，v0.59.0 起）
@@ -2248,6 +2302,8 @@ export default function Stats() {
                     const daySeg = songRows
                       .find((row) => row.song.id === item.songId)
                       ?.segHistory.find((seg) => seg.at === item.date);
+                    // 上次停在第几小节（v0.211.0）：没走完的那笔账，点开补之前先知道练到哪
+                    const stoppedAt = songRows.find((row) => row.song.id === item.songId)?.lastBar;
                     const enter = (): void => {
                       if (song === undefined) return;
                       goTo(
@@ -2302,6 +2358,9 @@ export default function Stats() {
                           </button>
                         )}
                         <span className="muted">{item.done === true ? "走完了" : "没走完"}</span>
+                        {item.done !== true && stoppedAt !== undefined && (
+                          <span className="song-seg-makeup-stopped">上次停在第 {stoppedAt} 节</span>
+                        )}
                         {item.done !== true && song !== undefined && (
                           <button
                             type="button"
@@ -2713,29 +2772,69 @@ export default function Stats() {
                                               </p>
                                             );
                                           }
+                                          const loopKey = `${group.song.id}-${run.date}`;
+                                          const slowBeat = offsets.reduce(
+                                            (worst, offset, index) =>
+                                              Math.abs(offset) > Math.abs(offsets[worst] ?? 0)
+                                                ? index
+                                                : worst,
+                                            0,
+                                          );
                                           return (
                                             <>
                                               {/* 一句提示（v0.210.0）：药丸本身不像按钮，写清楚能点 */}
                                               <p className="song-seg-beat-hint">
-                                                点一拍，只听那一拍（这一遍没存录音就没声）。
+                                                点一拍，只听那一拍；要反复跟，让它循环。
                                               </p>
+                                              <div className="song-seg-beat-head">
+                                                <button
+                                                  type="button"
+                                                  className={`chip song-seg-beat-loop${beatLoop?.key === loopKey ? " on" : ""}`}
+                                                  aria-pressed={beatLoop?.key === loopKey}
+                                                  title="反复放这一拍，手上跟着摆"
+                                                  onClick={() =>
+                                                    toggleBeatLoop(
+                                                      loopKey,
+                                                      group.song.title,
+                                                      run.date,
+                                                      run.bpm,
+                                                      beatLoop?.key === loopKey
+                                                        ? beatLoop.beat
+                                                        : slowBeat,
+                                                    )
+                                                  }
+                                                >
+                                                  {beatLoop?.key === loopKey ? "停循环" : "循环这一拍"}
+                                                </button>
+                                              </div>
                                               <ul className="song-seg-beat-list">
                                               {offsets.map((offset, beatIndex) => (
                                                 <li key={beatIndex}>
-                                                  {/* 点一拍只听这一拍（v0.210.0）：整遍听太吵，先找最偏的那下 */}
+                                                  {/* 点一拍只听这一拍（v0.210.0）：整遍听太吵，先找最偏的那下；
+                                                      正在循环时点另一拍就换成那一拍（v0.211.0） */}
                                                   <button
                                                     type="button"
-                                                    className={`song-seg-beat${offset < 0 ? " early" : offset > 0 ? " late" : ""}`}
+                                                    className={`song-seg-beat${offset < 0 ? " early" : offset > 0 ? " late" : ""}${beatLoop?.key === loopKey && beatLoop.beat === beatIndex ? " on" : ""}`}
                                                     title={`听第 ${beatIndex + 1} 拍（${run.date.slice(5)} · ${run.bpm} BPM）`}
                                                     aria-label={`听第 ${beatIndex + 1} 拍，${offset < 0 ? `抢 ${Math.abs(offset)}` : offset > 0 ? `拖 ${offset}` : "准"}毫秒`}
-                                                    onClick={() =>
+                                                    onClick={() => {
+                                                      if (beatLoop !== null) {
+                                                        toggleBeatLoop(
+                                                          loopKey,
+                                                          group.song.title,
+                                                          run.date,
+                                                          run.bpm,
+                                                          beatIndex,
+                                                        );
+                                                        return;
+                                                      }
                                                       playBeatAudio(
                                                         group.song.title,
                                                         run.date,
                                                         run.bpm,
                                                         beatIndex,
-                                                      )
-                                                    }
+                                                      );
+                                                    }}
                                                   >
                                                     第 {beatIndex + 1} 拍
                                                     {offset < 0

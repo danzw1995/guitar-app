@@ -280,6 +280,11 @@ export interface RhythmRecord {
    */
   segHistory?: SegPoint[];
   /**
+   * 这一遍走到第几小节就停了（v0.211.0）：补账里「没走完」的那几笔，
+   * 下次点开能直接说「上次停在第 N 节」，不用再从第一小节摸。走通后清掉。
+   */
+  lastBar?: number;
+  /**
    * 划掉、不再推荐的段（v0.195.0）：统计页点 × 之后记在这儿。
    *
    * 只从 `segHistory` 里删的话，下次再圈着练一遍它就又冒出来；这里单独记「不想再看见」，
@@ -609,6 +614,9 @@ function parseRecords(raw: unknown): RhythmRecords {  if (!raw || typeof raw !==
     const wholeRuns =
       Number.isInteger(wholeRunsRaw) && wholeRunsRaw > 0 ? Math.min(999, wholeRunsRaw) : 0;
     const wholeHistory = parseWholeHistory(item.wholeHistory);
+    const lastBarRaw = Number(item.lastBar);
+    const lastBar =
+      Number.isInteger(lastBarRaw) && lastBarRaw >= 1 && lastBarRaw <= 99 ? lastBarRaw : null;
     // 只单独练过某一处、还没整段练完时 bestBpm 会是 0——这种记录也得留住（v0.113.0）
     if (!Number.isFinite(bestBpm) || bestBpm < 0) continue;
     if (
@@ -631,6 +639,7 @@ function parseRecords(raw: unknown): RhythmRecords {  if (!raw || typeof raw !==
       ...(spots.length ? { spots } : {}),
       ...(seg ? { seg } : {}),
       ...(segHistory.length ? { segHistory } : {}),
+      ...(lastBar !== null ? { lastBar } : {}),
       ...(muteSegs.length ? { muteSegs } : {}),
       ...(days.length ? { days } : {}),
       ...(steadyStdev !== null ? { steadyStdev } : {}),
