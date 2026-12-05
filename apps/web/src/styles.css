@@ -7513,9 +7513,48 @@ button.steady-best-tag:hover {
 
 /* 这周没练的那几天（v0.201.0）：灰着占位，看得出断了哪几天 */
 .song-seg-week-rest {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--muted);
   opacity: 0.55;
   font-variant-numeric: tabular-nums;
+}
+
+/* 没练的那天也能顺手补一首（v0.202.0）：整首连弹，不用先想练哪段 */
+.song-seg-rest-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.song-seg-rest-icon {
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.song-seg-rest-go:hover {
+  color: var(--text);
+}
+
+.song-seg-rest-go:hover .song-seg-rest-icon {
+  color: var(--text);
+}
+
+.song-seg-rest-go:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 /* 图例里那两枚「只画这一种」（v0.201.0） */
@@ -7697,6 +7736,12 @@ button.steady-best-tag:hover {
   fill: none;
   stroke: var(--accent);
   stroke-width: 1.6;
+}
+
+/* 最近练的那一点（v0.202.0）：实心小圆点，跟行尾「最近一次 12-02」对得上 */
+.song-seg-curve circle.song-seg-lastdot {
+  fill: var(--accent);
+  stroke: none;
 }
 
 /* 「这周」展开后的每一天（v0.197.0）：行内小链接，点一下跳到热力图那天 */

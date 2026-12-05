@@ -8151,10 +8151,11 @@ try {
   await sleep(400);
   const v201Rest = JSON.parse(
     plain(
-      js("(() => ({ rest: document.querySelectorAll('.song-seg-week-rest').length, days: document.querySelectorAll('.song-seg-week-list li').length, text: document.querySelector('.song-seg-week-rest')?.textContent?.trim() ?? '', button: document.querySelector('.song-seg-week-rest button') !== null }))()"),
+      js("(() => ({ rest: document.querySelectorAll('.song-seg-week-rest').length, days: document.querySelectorAll('.song-seg-week-list li').length, text: document.querySelector('.song-seg-week-rest')?.textContent?.trim() ?? '', button: document.querySelector('.song-seg-week-rest .song-seg-rest-go') !== null }))()"),
     ),
   );
-  js("(() => { localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk46.rhythm') ?? '{}'); return 'ok'; })()");
+  // 还原前先把这一段的种子数据留一份（v0.202.0 的断言还要用），再还原成干净状态
+  js("(() => { sessionStorage.setItem('chk46.seeded', localStorage.getItem('guitar.rhythm.v1') ?? '{}'); localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk46.rhythm') ?? '{}'); return 'ok'; })()");
   // 第 6–7 小节那条：最稳（day1，±6）与最快（day1，80 BPM）落在同一天 → 蓝方块往右上错开 3.6
   const v199Stacked = v199Marks.items.find((item) => item.aria.includes("第 6–7 小节"));
   const v199Offsets =
@@ -8211,13 +8212,68 @@ try {
       v201Rest.rest >= 3 &&
       v201Rest.days === 7 &&
       v201Rest.text.includes("没练") &&
-      !v201Rest.button,
+      v201Rest.button,
     "统计页：「最近一次」点开就是那天 · 图例能只留一种标记 · 没练的日子灰着列出来（" +
       "「" + v201Last.text.slice(0, 14) + "」 · 只留最稳 " + String(v201Best.best) + "/" +
       String(v201Best.fast) + " · 只留最快 " + String(v201Fast.best) + "/" +
       String(v201Fast.fast) + " · 两个都画 " + String(v201Both.best) + "/" +
       String(v201Both.fast) + " · 没练 " + String(v201Rest.rest) + " 天 / 共 " +
       String(v201Rest.days) + " 天 · 「" + v201Rest.text.slice(0, 12) + "」）",
+  );
+
+  // v0.202.0：图例选择记进设置、没练的日子能补一首、折线上「最近一次」是实心点
+  // 上面 v0.201.0 那段结束时已经把数据还原成 chk46 了；这里把这一段的种子数据放回去再读
+  js("(() => { localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk46.seeded') ?? '{}'); return 'ok'; })()");
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1500);
+  js("(() => { document.querySelectorAll('.song-seg-key')[0]?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v202Stored = JSON.parse(
+    plain(
+      js("(() => ({ mark: JSON.parse(localStorage.getItem('guitar.settings.v1') ?? '{}').segMark ?? '', lastdots: document.querySelectorAll('circle.song-seg-lastdot').length, groups: document.querySelectorAll('.song-seg-group').length }))()"),
+    ),
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1200);
+  const v202Reload = JSON.parse(
+    plain(
+      js("(() => ({ on: document.querySelector('.song-seg-key.on')?.textContent?.trim() ?? '', best: document.querySelectorAll('circle.song-seg-best').length, fast: document.querySelectorAll('rect.song-seg-fast').length }))()"),
+    ),
+  );
+  js("(() => { document.querySelectorAll('.song-seg-key')[0]?.click(); return 'ok'; })()");
+  await sleep(300);
+  js("(() => { const weeks = [...document.querySelectorAll('.song-seg-week')]; weeks[0]?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v202Rest = JSON.parse(
+    plain(
+      js("(() => ({ go: document.querySelectorAll('.song-seg-week-rest .song-seg-rest-go').length, label: document.querySelector('.song-seg-rest-go')?.textContent?.trim() ?? '', aria: document.querySelector('.song-seg-rest-go')?.getAttribute('aria-label') ?? '', icon: document.querySelector('.song-seg-rest-icon')?.textContent?.trim() ?? '' }))()"),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-week-rest .song-seg-rest-go')?.click(); return 'ok'; })()");
+  await sleep(1000);
+  const v202Go = JSON.parse(
+    plain(
+      js("(() => ({ hash: location.hash, head: document.querySelector('.follow h3')?.textContent?.trim() ?? '' }))()"),
+    ),
+  );
+  log(
+    v202Stored.groups >= 1 &&
+    v202Stored.mark === "best" &&
+      v202Stored.lastdots >= 1 &&
+      v202Reload.on === "最稳" &&
+      v202Reload.best >= 1 &&
+      v202Reload.fast === 0 &&
+      v202Rest.go >= 1 &&
+      v202Rest.label.includes("没练") &&
+      v202Rest.aria.includes("补一首") &&
+      v202Rest.icon === "↻" &&
+      v202Go.hash.startsWith("#songs") &&
+      v202Go.head.includes("整首连弹"),
+    "统计页：图例选择下次进来还记着 · 没练的日子能补一首 · 折线上「最近一次」是实心点（" +
+      "存下的 segMark「" + v202Stored.mark + "」 · 重进后「" + v202Reload.on + "」" +
+      String(v202Reload.best) + "/" + String(v202Reload.fast) + " · 实心点 " +
+      String(v202Stored.lastdots) + " 个 · 没练那行「" + v202Rest.label + "」 → 「" +
+      v202Go.head.slice(0, 18) + "」）",
   );
 
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);

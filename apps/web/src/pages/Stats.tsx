@@ -539,7 +539,16 @@ export default function Stats() {
   /** 刚恢复的那一段（v0.197.0）：标一下「刚恢复」，六秒后自己消失。 */
   const [justRestored, setJustRestored] = useState<string | null>(null);
   /** 只画一种标记（v0.201.0）：「both」两个都画；「best」只画空心圈；「fast」只画蓝方块。 */
-  const [markFilter, setMarkFilter] = useState<"both" | "best" | "fast">("both");
+  const [markFilter, setMarkFilter] = useState<"both" | "best" | "fast">(
+    // 记住上次选的那种（v0.202.0）：每次进来都要重挑就太烦了
+    () => loadSettings().segMark,
+  );
+  /** 切图例并写回设置（v0.202.0）：再点一次同一枚就回到两个都画。 */
+  const toggleMark = (which: "best" | "fast"): void => {
+    const next: "both" | "best" | "fast" = markFilter === which ? "both" : which;
+    setMarkFilter(next);
+    saveSettings({ ...loadSettings(), segMark: next });
+  };
   useEffect(() => {
     if (justRestored === null) return;
     const timer = window.setTimeout(() => setJustRestored(null), 6000);
@@ -2104,7 +2113,20 @@ export default function Stats() {
                           if (item.rest) {
                             return (
                               <li key={item.date} className="song-seg-week-rest" data-seg-rest="">
-                                <span>{item.date.slice(5)} · 没练</span>
+                                {/* 没练的日子也能顺手补一首（v0.202.0）：按整首连弹进去，不用先想练哪段。
+                                    文字只留「没练」，后面跟一枚小箭头，七行并排时不至于一屏幕「补一首」 */}
+                                <button
+                                  type="button"
+                                  className="song-seg-rest-go"
+                                  title={`${group.song.title} 那天没练：现在补一首整首连弹`}
+                                  aria-label={`${group.song.title} 那天没练：现在补一首整首连弹`}
+                                  onClick={() => goTo("songs", undefined, { run: group.song.id })}
+                                >
+                                  <span>{item.date.slice(5)} · 没练</span>
+                                  <span className="song-seg-rest-icon" aria-hidden="true">
+                                    ↻
+                                  </span>
+                                </button>
                               </li>
                             );
                           }
@@ -2290,7 +2312,7 @@ export default function Stats() {
                                     height={4}
                                   />
                                 )}
-                                <circle cx={lastDot.x} cy={lastDot.y} r={1.8} />
+                                <circle className="song-seg-lastdot" cx={lastDot.x} cy={lastDot.y} r={1.8} />
                               </svg>
                             )}
                             <button
@@ -2332,9 +2354,7 @@ export default function Stats() {
                   className={`song-seg-key${markFilter === "best" ? " on" : ""}`}
                   aria-pressed={markFilter === "best"}
                   title="只在图上留空心圈（最稳那一遍）"
-                  onClick={() =>
-                    setMarkFilter((current) => (current === "best" ? "both" : "best"))
-                  }
+                  onClick={() => toggleMark("best")}
                 >
                   最稳
                 </button>
@@ -2343,9 +2363,7 @@ export default function Stats() {
                   className={`song-seg-key${markFilter === "fast" ? " on" : ""}`}
                   aria-pressed={markFilter === "fast"}
                   title="只在图上留蓝方块（最快那一边）"
-                  onClick={() =>
-                    setMarkFilter((current) => (current === "fast" ? "both" : "fast"))
-                  }
+                  onClick={() => toggleMark("fast")}
                 >
                   最快
                 </button>

@@ -2110,6 +2110,21 @@ expect(
   })(),
 );
 
+expect(
+  "没练的日子能点「补一首」、「最近一次」那点是实心的 (v0.202.0)",
+  (() => {
+    const go = anyDecls(".song-seg-rest-go");
+    const icon = anyDecls(".song-seg-rest-icon");
+    const dot = anyDecls(".song-seg-curve circle.song-seg-lastdot");
+    return (
+      Number.parseInt(go.get("min-height") || "0", 10) >= 40 &&
+      (go.get("cursor") || "") === "pointer" &&
+      (icon.get("color") || "") === "var(--accent)" &&
+      (dot.get("fill") || "") === "var(--accent)"
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }
