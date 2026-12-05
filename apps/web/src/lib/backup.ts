@@ -623,9 +623,8 @@ function mergeClosedGroups(a: unknown, b: unknown): Record<string, true> {
  * 「补一首」记录（v0.203.0）：同一天同一首只算一次，两边并起来。
  * 只留最近 60 条——这跟本机那份的上限一致，多出来的旧记录谁都用不上。
  */
-function mergeMakeups(a: unknown, b: unknown): { date: string; songId: string }[] {
-  const seen = new Set<string>();
-  const out: { date: string; songId: string }[] = [];
+function mergeMakeups(a: unknown, b: unknown): { date: string; songId: string; done?: boolean }[] {
+  const seen = new Map<string, { date: string; songId: string; done?: boolean }>();
   for (const source of [a, b]) {
     if (!Array.isArray(source)) continue;
     for (const raw of source) {
@@ -634,13 +633,17 @@ function mergeMakeups(a: unknown, b: unknown): { date: string; songId: string }[
       const songId = raw.songId;
       if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
       if (typeof songId !== "string" || songId.trim() === "") continue;
+      const done = raw.done === true;
       const key = `${date}\u0000${songId}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ date, songId });
+      const previous = seen.get(key);
+      // 同一笔账两边都在：「走完过」就算走完（v0.204.0）——一边记得走通，另一边不该把它抹掉
+      if (previous === undefined) seen.set(key, { date, songId, ...(done ? { done: true } : {}) });
+      else if (done) previous.done = true;
     }
   }
-  return out.sort((left, right) => left.date.localeCompare(right.date)).slice(-60);
+  return [...seen.values()]
+    .sort((left, right) => left.date.localeCompare(right.date))
+    .slice(-60);
 }
 
 /** 纯函数：把导入的备份合进当前的，返回合并后的备份与摘要。 */

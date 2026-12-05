@@ -457,11 +457,15 @@ export default function Stats() {
    */
   const weekStart = addDays(today, -6);
   // 这周补了几首（v0.203.0）：从「没练的那天」点进去练整首，记的是一笔账，不算练习分钟
+  // v0.204.0：点开看补的是哪几首；没走完的还能接着补
   const [makeupBump, setMakeupBump] = useState(0);
-  const makeupCount = useMemo(
-    () => makeupsBetween(loadMakeups(), weekStart, today),
+  const [openMakeups, setOpenMakeups] = useState(false);
+  const weekMakeups = useMemo(
+    () => makeupsBetween(loadMakeups(), weekStart, today).slice().reverse(),
     [makeupBump, weekStart, today],
   );
+  const makeupCount = weekMakeups.length;
+  const makeupLeft = weekMakeups.filter((item) => item.done !== true).length;
   const songSegGroups = songRows
     .map((row) => {
       const rows = [...row.segHistory]
@@ -2092,11 +2096,43 @@ export default function Stats() {
                 最常练的小段
                 <span className="stat-sub-note">按曲目分开、按次数排；点一段就圈回去（v0.194.0）</span>
                 {makeupCount > 0 && (
-                  <span className="song-seg-makeup" data-seg-makeup="">
-                    这周补了 {makeupCount} 首
-                  </span>
+                  <button
+                    type="button"
+                    className="song-seg-makeup"
+                    data-seg-makeup=""
+                    aria-expanded={openMakeups}
+                    title={makeupLeft > 0 ? `${makeupLeft} 首还没走完，点开看` : "点开看补的是哪几首"}
+                    onClick={() => setOpenMakeups((value) => !value)}
+                  >
+                    这周补了 {makeupCount} 首{makeupLeft > 0 ? ` · ${makeupLeft} 首没走完` : ""}
+                  </button>
                 )}
               </h3>
+              {/* 补的是哪几首（v0.204.0）：没走完的一行给「接着补」，不用再从「没练的那天」摸进去 */}
+              {makeupCount > 0 && openMakeups && (
+                <ul className="song-seg-makeups" data-seg-makeups="">
+                  {weekMakeups.map((item) => {
+                    const song = SONGS.find((entry) => entry.id === item.songId);
+                    return (
+                      <li key={`${item.date}-${item.songId}`} className="song-seg-makeup-row">
+                        <span className="song-seg-makeup-date">{item.date.slice(5)}</span>
+                        <span className="song-seg-makeup-name">{song?.title ?? item.songId}</span>
+                        <span className="muted">{item.done === true ? "走完了" : "没走完"}</span>
+                        {item.done !== true && song !== undefined && (
+                          <button
+                            type="button"
+                            className="song-seg-makeup-go"
+                            title={`接着补：${song.title} 整首连弹`}
+                            onClick={() => goTo("songs", undefined, { run: song.id })}
+                          >
+                            接着补
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               <div className="song-seg-groups" data-song-segs="">
                 {songSegGroups.map((group) => (
                   <section className="song-seg-group" key={group.song.id}>
@@ -2391,15 +2427,34 @@ export default function Stats() {
                                   <li className="muted">这一段还没单独记过判稳。</li>
                                 )}
                                 {item.runs.map((run) => (
-                                  <li key={run.date}>
+                                  <li key={run.date} className="song-seg-run-item">
+                                    {/* 点一次直接按那天的速度与区间开练（v0.204.0）：记录都在这儿了，
+                                        不必再回曲目页选段、改速度 */}
                                     <button
                                       type="button"
                                       className="song-seg-run-row"
-                                      title="点一下看那天练了什么"
-                                      onClick={() => openDay(run.date)}
+                                      title={`按 ${run.date.slice(5)} 的 ${run.bpm} BPM 再练这一段`}
+                                      onClick={() =>
+                                        goTo("songs", undefined, {
+                                          run: group.song.id,
+                                          bpm: String(run.bpm),
+                                          from: String(item.seg.from),
+                                          to: String(item.seg.to),
+                                        })
+                                      }
                                     >
                                       {run.date.slice(5)} · {run.bpm} BPM · ±
                                       {Math.round(run.stdevMs)} 毫秒
+                                    </button>
+                                    {/* 想看那天练了什么：日期单独一枚小按钮，不用挤在整行里 */}
+                                    <button
+                                      type="button"
+                                      className="song-seg-run-day"
+                                      title="看那天练了什么"
+                                      aria-label={`看 ${run.date.slice(5)} 那天练了什么`}
+                                      onClick={() => openDay(run.date)}
+                                    >
+                                      那天
                                     </button>
                                   </li>
                                 ))}

@@ -8322,6 +8322,59 @@ try {
       v203Tag.tag + "」）",
   );
 
+  // 18aq：补一首的账点得开；逐次记录那一行按那天的速度直接开练（v0.204.0）
+  js(
+    "(() => { const today = new Date().toLocaleDateString('sv-SE'); const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); }; localStorage.setItem('guitar.rhythm.v1', JSON.stringify({ 'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: today, title: '小星星 · 整首连弹', wholeRuns: 1, seg: { from: 2, to: 3 }, segHistory: [{ from: 2, to: 3, at: today, times: 3 }], steadyHistory: [{ date: day(2), bpm: 76, stdevMs: 12, fromBar: 2, toBar: 3 }, { date: day(1), bpm: 84, stdevMs: 9, fromBar: 2, toBar: 3 }, { date: today, bpm: 92, stdevMs: 7, fromBar: 2, toBar: 3 }] } })); localStorage.setItem('guitar.makeups.v1', JSON.stringify([{ date: today, songId: 'song-star' }])); return 'ok'; })()",
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  js("(() => { document.querySelector('.song-seg-makeup')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v204Makeup = JSON.parse(
+    plain(
+      js(
+        "(() => { const items = [...document.querySelectorAll('.song-seg-makeup-row')]; return JSON.stringify({ count: items.length, text: items[0]?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', go: document.querySelector('.song-seg-makeup-go') !== null }); })()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-makeup-go')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v204MakeupGo = JSON.parse(
+    plain(
+      js(
+        "(() => ({ hash: location.hash, head: document.querySelector('.follow h3')?.textContent?.trim() ?? '' }))()",
+      ),
+    ),
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  js("(() => { document.querySelector('.song-seg-count')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { const rows = [...document.querySelectorAll('.song-seg-runs .song-seg-run-row')]; rows[rows.length - 1]?.click(); return 'ok'; })()");
+  await sleep(1400);
+  const v204Run = JSON.parse(
+    plain(
+      js(
+        "(() => ({ hash: location.hash, speed: document.querySelector('.follow input[aria-label*=\"起始速度\"]')?.value ?? '', loopFrom: document.querySelector('.follow select[aria-label=\"循环从第几小节开始\"]')?.value ?? '', loopTo: document.querySelector('.follow select[aria-label=\"循环到第几小节结束\"]')?.value ?? '', head: document.querySelector('.follow h3')?.textContent?.trim() ?? '' }))()",
+      ),
+    ),
+  );
+  js("(() => { localStorage.removeItem('guitar.makeups.v1'); return 'ok'; })()");
+  log(
+    v204Makeup.count === 1 &&
+      v204Makeup.text.includes("没走完") &&
+      v204Makeup.go === true &&
+      v204MakeupGo.hash.startsWith("#songs") &&
+      v204MakeupGo.head.includes("整首连弹") &&
+      v204Run.hash.startsWith("#songs") &&
+      v204Run.speed === "92" &&
+      v204Run.loopFrom === "2" &&
+      v204Run.loopTo === "3",
+    "统计页：「这周补了 N 首」点开看补的哪几首 · 逐次记录点一行按那天的速度开练（" +
+      "补账「" + v204Makeup.text.slice(0, 24) + "」 · 接着补「" + v204MakeupGo.head + "」 · 逐次 " +
+      v204Run.speed + " BPM 圈 " + v204Run.loopFrom + "–" + v204Run.loopTo + "）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

@@ -518,7 +518,7 @@ test("合并「划掉的段」与「每天练多久」：划掉的取并集、�
 
 test("合并「补一首」记录：同一天同一首只算一次，两边并起来，最多留 60 条（v0.203.0）", () => {
   const mine = [
-    { date: "2026-11-20", songId: "song-star" },
+    { date: "2026-11-20", songId: "song-star", done: true },
     { date: "2026-11-21", songId: "song-joy" },
   ];
   const theirs = [
@@ -535,12 +535,13 @@ test("合并「补一首」记录：同一天同一首只算一次，两边并�
   assert.deepEqual(
     made,
     [
-      { date: "2026-11-20", songId: "song-star" },
+      // 一边走完了就算走完：导入的那份没带 done，不能把本机的「走完了」冲掉
+      { date: "2026-11-20", songId: "song-star", done: true },
       { date: "2026-11-21", songId: "song-joy" },
       { date: "2026-11-22", songId: "song-tiger" },
       { date: "2026-11-24", songId: "song-joy" },
     ],
-    "同一天同一首只留一条；坏日期和空曲目丢掉；按日期排",
+    "同一天同一首只留一条；走完标记取或；坏日期和空曲目丢掉；按日期排",
   );
 
   const many = Array.from({ length: 70 }, (_, index) => ({

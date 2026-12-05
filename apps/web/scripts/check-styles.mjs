@@ -2147,6 +2147,29 @@ expect(
   })(),
 );
 
+expect(
+  "「这周补了 N 首」点得开、补的几首每行够高、「那天」是行内小链接 (v0.204.0)",
+  (() => {
+    const tag = anyDecls(".song-seg-makeup");
+    const makeups = anyDecls(".song-seg-makeups");
+    const row = anyDecls(".song-seg-makeup-row");
+    const go = anyDecls(".song-seg-makeup-go");
+    const day = anyDecls(".song-seg-run-day");
+    const runRow = anyDecls(".song-seg-run-row");
+    return (
+      (tag.get("cursor") || "") === "pointer" &&
+      (tag.get("font") || "").includes("inherit") &&
+      (makeups.get("display") || "") === "grid" &&
+      Number.parseInt(row.get("min-height") || "0", 10) >= 40 &&
+      Number.parseInt(go.get("min-height") || "0", 10) >= 40 &&
+      Number.parseInt(day.get("min-height") || "0", 10) >= 40 &&
+      (day.get("cursor") || "") === "pointer" &&
+      // 逐次记录整行让出右边那一格给「那天」，不然两个按钮叠一起
+      (runRow.get("flex") || "").startsWith("1")
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

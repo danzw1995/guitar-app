@@ -27,6 +27,7 @@ import {
   type SegPoint,
 } from "../lib/storage";
 import { pushRound } from "../lib/rounds";
+import { markMakeupDone } from "../lib/makeup";
 import { isMutedSeg, visibleSegHistory } from "../lib/segments";
 import { pushSteadyPoint } from "../lib/steady";
 import { parseHash } from "../lib/nav";
@@ -340,6 +341,10 @@ export default function Songs() {
     };
     setRecords(next);
     saveRhythm(next);
+
+    // 补一首的那次走完了（v0.204.0）：把那天那首标上 done，统计页就不用再催。
+    // 记录键是 `${song.id}-run`，补一首记的是 `song.id`，所以剥掉后缀再比。
+    if (result.complete) markMakeupDone(target.id.replace(/-run$/, ""), today);
 
     // 从筛空的空态点进来、这次练完记了成绩：把「只看判过稳」关掉（v0.193.0）——
     // 不管走没走通，都不该让人练完回来还是面对一张空列表。

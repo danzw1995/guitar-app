@@ -7554,8 +7554,15 @@ button.steady-best-tag:hover {
   font-size: 12px;
 }
 
+.song-seg-run-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .song-seg-run-row {
-  width: 100%;
+  flex: 1;
+  width: auto;
   min-height: 40px;
   padding: 0 8px;
   border: 1px dashed var(--line);
@@ -7579,15 +7586,97 @@ button.steady-best-tag:hover {
   outline-offset: 1px;
 }
 
+/* 「那天」：一行里两个动作——点时间再练一遍，点「那天」看那天练了什么（v0.204.0）
+   不画虚线下划线：12px 的中文上，点线正好压在字底，像被划掉了 */
+.song-seg-run-day {
+  flex: none;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.song-seg-run-day:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.song-seg-run-day:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
 /* 「这周补了 N 首」（v0.203.0）：标题右端一笔账，不抢段列表的注意力 */
 .song-seg-makeup {
   margin-left: 8px;
-  padding: 1px 8px;
+  padding: 4px 8px;
+  border: 0;
   border-radius: 999px;
   background: rgba(63, 185, 80, 0.14);
   color: var(--green);
+  font: inherit;
   font-size: 11px;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.song-seg-makeup:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* 补的是哪几首（v0.204.0）：一行一首，没走完的给「接着补」 */
+.song-seg-makeups {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.song-seg-makeup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.song-seg-makeup-date {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.song-seg-makeup-name {
+  color: var(--text);
+}
+
+.song-seg-makeup-go {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.song-seg-makeup-go:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
 }
 
 /* 最稳那枚圈也能点（v0.203.0）：对着圈点比按折线猜准 */

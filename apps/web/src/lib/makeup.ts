@@ -3,6 +3,9 @@ import { isValidDateKey } from "@guitar/core";
 /**
  * 「补一首」记录（v0.203.0）：这周没练的那天点进去补一首整首连弹，记一笔，
  * 统计页就能说「这周补了几首」。只留最近 60 条——看的是这周，不是年终总结。
+ *
+ * v0.204.0：多记一个「那次到底走完没有」。没走完的还能接着补，不然后面几天
+ * 看见的还是同一句「这周补了 N 首」，不知道补了半截。
  */
 const KEY = "guitar.makeups.v1";
 const MAX = 60;
@@ -10,6 +13,8 @@ const MAX = 60;
 export interface Makeup {
   date: string;
   songId: string;
+  /** 那次有没有从开头走到结尾（v0.204.0）；老数据没有这一项，按「不知道」算，不催 */
+  done?: boolean;
 }
 
 function parse(value: unknown): Makeup[] {
@@ -20,12 +25,13 @@ function parse(value: unknown): Makeup[] {
     if (typeof raw !== "object" || raw === null) continue;
     const date = (raw as { date?: unknown }).date;
     const songId = (raw as { songId?: unknown }).songId;
+    const done = (raw as { done?: unknown }).done;
     if (typeof date !== "string" || !isValidDateKey(date)) continue;
     if (typeof songId !== "string" || songId.trim() === "") continue;
     const key = `${date}\u0000${songId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    items.push({ date, songId });
+    items.push({ date, songId, ...(done === true ? { done: true } : {}) });
   }
   return items.sort((a, b) => a.date.localeCompare(b.date)).slice(-MAX);
 }
@@ -39,14 +45,7 @@ function read(): unknown {
   }
 }
 
-export function loadMakeups(): Makeup[] {
-  return parse(read());
-}
-
-export function addMakeup(songId: string, date: string): Makeup[] {
-  if (!isValidDateKey(date)) return loadMakeups();
-  const items = loadMakeups().filter((item) => item.date !== date || item.songId !== songId);
-  items.push({ date, songId });
+function persist(items: Makeup[]): Makeup[] {
   const next = items.sort((a, b) => a.date.localeCompare(b.date)).slice(-MAX);
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
@@ -56,7 +55,27 @@ export function addMakeup(songId: string, date: string): Makeup[] {
   return next;
 }
 
+export function loadMakeups(): Makeup[] {
+  return parse(read());
+}
+
+export function addMakeup(songId: string, date: string): Makeup[] {
+  if (!isValidDateKey(date)) return loadMakeups();
+  const items = loadMakeups().filter((item) => item.date !== date || item.songId !== songId);
+  items.push({ date, songId });
+  return persist(items);
+}
+
+/** 那次走完了：把同一天同一首标上 done（v0.204.0）。 */
+export function markMakeupDone(songId: string, date: string): Makeup[] {
+  const items = loadMakeups();
+  const index = items.findIndex((item) => item.date === date && item.songId === songId);
+  if (index < 0) return items;
+  items[index] = { ...items[index], done: true };
+  return persist(items);
+}
+
 /** 从 from 到 to（含两头）之间补了几首。 */
-export function makeupsBetween(items: Makeup[], from: string, to: string): number {
-  return items.filter((item) => item.date >= from && item.date <= to).length;
+export function makeupsBetween(items: Makeup[], from: string, to: string): Makeup[] {
+  return items.filter((item) => item.date >= from && item.date <= to);
 }
