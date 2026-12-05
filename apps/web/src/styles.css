@@ -7617,6 +7617,22 @@ button.steady-best-tag:hover {
   outline-offset: 1px;
 }
 
+/* 这一遍比上一遍慢得最多（v0.206.0）：灰字压在长句里看不清，点一颗红点 */
+.song-seg-run-slow {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: var(--red);
+  vertical-align: 1px;
+}
+
+/* 热力图小结里的补账（v0.206.0）：跟天数、分钟数同一行，颜色收一点 */
+.heat-makeup {
+  color: var(--green);
+}
+
 /* 这一遍比上一遍快 / 慢（v0.205.0）：贴在日期行末，不在文字里混着读 */
 .song-seg-run-delta {
   margin-left: 6px;
@@ -7674,21 +7690,43 @@ button.steady-best-tag:hover {
 }
 
 .song-seg-makeup-name {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  min-height: 40px;
+}
+
+.song-seg-makeup-name:hover,
+.song-seg-makeup-name:focus-visible {
+  color: var(--accent);
+}
+
+.song-seg-makeup-name:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
 }
 
 .song-seg-makeup-go {
   margin-left: auto;
   min-height: 40px;
   padding: 0 8px;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: none;
   color: var(--accent);
   font: inherit;
   font-size: 12px;
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
   cursor: pointer;
+}
+
+.song-seg-makeup-go:hover {
+  border-color: var(--accent);
 }
 
 .song-seg-makeup-go:focus-visible {

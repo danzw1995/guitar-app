@@ -8435,6 +8435,53 @@ try {
       String(v205Go.count) + " 条）",
   );
 
+  // 18as：掉得最狠那遍点红点、补账曲名点得动、热力图小结带补账（v0.206.0）
+  js(
+    "(() => { const today = new Date().toLocaleDateString('sv-SE'); const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); }; localStorage.setItem('guitar.rhythm.v1', JSON.stringify({ 'song-star-run': { bestBpm: 92, sessions: 4, minutes: 12, lastAt: today, title: '小星星 · 整首连弹', wholeRuns: 2, seg: { from: 2, to: 3 }, segHistory: [{ from: 2, to: 3, at: today, times: 4 }], steadyHistory: [{ date: day(3), bpm: 76, stdevMs: 12, fromBar: 2, toBar: 3 }, { date: day(2), bpm: 92, stdevMs: 8, fromBar: 2, toBar: 3 }, { date: day(1), bpm: 80, stdevMs: 13, fromBar: 2, toBar: 3 }, { date: today, bpm: 92, stdevMs: 7, fromBar: 2, toBar: 3 }] } })); localStorage.setItem('guitar.makeups.v1', JSON.stringify([{ date: today, songId: 'song-star', done: true }])); return 'ok'; })()",
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  const v206Legend = JSON.parse(
+    plain(
+      js(
+        "(() => ({ legend: document.querySelector('.heat-legend')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '' }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-count')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v206Runs = JSON.parse(
+    plain(
+      js(
+        "(() => { const items = [...document.querySelectorAll('.song-seg-runs .song-seg-run-item')]; return JSON.stringify({ dots: [...document.querySelectorAll('.song-seg-run-slow')].length, dotIndex: items.findIndex((item) => item.querySelector('.song-seg-run-slow') !== null), texts: items.map((item) => item.querySelector('.song-seg-run-row')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '') }); })()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-makeup')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { document.querySelector('.song-seg-makeup-name')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v206Name = JSON.parse(
+    plain(
+      js(
+        "(() => ({ hash: location.hash, head: document.querySelector('.follow h3')?.textContent?.trim() ?? '' }))()",
+      ),
+    ),
+  );
+  js("(() => { localStorage.removeItem('guitar.makeups.v1'); return 'ok'; })()");
+  log(
+    v206Legend.legend.includes("这周补完 1 首") &&
+      v206Runs.dots === 1 &&
+      v206Runs.dotIndex === 2 &&
+      v206Runs.texts[2].includes("慢 12") &&
+      v206Name.hash.startsWith("#songs") &&
+      v206Name.head.includes("整首连弹"),
+    "统计页：掉得最狠那遍点红点 · 补账曲名点得动 · 热力图小结带补账（" +
+      "小结「" + v206Legend.legend.slice(0, 26) + "」 · 红点 " + String(v206Runs.dots) +
+      " 颗（第 " + String(v206Runs.dotIndex + 1) + " 行「" + (v206Runs.texts[2] || "").slice(0, 22) +
+      "」） · 曲名「" + v206Name.head + "」）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

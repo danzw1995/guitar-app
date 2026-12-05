@@ -1781,6 +1781,13 @@ export default function Stats() {
         <p className="heat-legend">
           <span>
             最近 {heat.weeks.length} 周 · {heat.days} 天 · {heat.total} 分钟
+            {/* 补一首的账也写在这行（v0.206.0）：热力图看「哪天有空」，补账看「哪天空的那天补上了」 */}
+            {makeupCount > 0 && (
+              <span className="heat-makeup">
+                {" "}
+                · 这周补完 {makeupDone} 首 / 补了 {makeupCount} 首
+              </span>
+            )}
           </span>
           <span className="heat-scale" aria-hidden="true">
             少
@@ -2120,7 +2127,19 @@ export default function Stats() {
                     return (
                       <li key={`${item.date}-${item.songId}`} className="song-seg-makeup-row">
                         <span className="song-seg-makeup-date">{item.date.slice(5)}</span>
-                        <span className="song-seg-makeup-name">{song?.title ?? item.songId}</span>
+                        {/* 曲名本身也是入口（v0.206.0）：想再练这首，不必绕到「接着补」 */}
+                        {song === undefined ? (
+                          <span className="song-seg-makeup-name">{item.songId}</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="song-seg-makeup-name"
+                            title={`进「${song.title}」整首连弹`}
+                            onClick={() => goTo("songs", undefined, { run: song.id })}
+                          >
+                            {song.title}
+                          </button>
+                        )}
                         <span className="muted">{item.done === true ? "走完了" : "没走完"}</span>
                         {item.done !== true && song !== undefined && (
                           <button
@@ -2298,6 +2317,12 @@ export default function Stats() {
                         const fastY = Math.min(14.6, Math.max(3.4, fastBaseY + fastDirY));
                         const firstRun = series[0];
                         const lastRun = series[series.length - 1];
+                        // 掉得最狠的那一遍（v0.206.0）：逐次记录里给它点个红点，灰字不够醒目
+                        const worstDrop = item.runs.reduce<number>((worst, run, index) => {
+                          if (index === 0) return worst;
+                          const delta = run.bpm - item.runs[index - 1].bpm;
+                          return delta < worst ? delta : worst;
+                        }, 0);
                         return (
                           <li
                             className="song-seg-entry"
@@ -2442,6 +2467,8 @@ export default function Stats() {
                                   // 相邻两条一减就知道是快了还是掉了
                                   const deltaBpm =
                                     previousRun === undefined ? null : run.bpm - previousRun.bpm;
+                                  const slowest =
+                                    deltaBpm !== null && deltaBpm < 0 && deltaBpm === worstDrop;
                                   return (
                                   <li key={run.date} className="song-seg-run-item">
                                     {/* 点一次直接按那天的速度与区间开练（v0.204.0）：记录都在这儿了，
@@ -2459,6 +2486,13 @@ export default function Stats() {
                                         })
                                       }
                                     >
+                                      {slowest && (
+                                        <span
+                                          className="song-seg-run-slow"
+                                          title="这一遍比上一遍慢得最多"
+                                          aria-hidden="true"
+                                        />
+                                      )}
                                       {run.date.slice(5)} · {run.bpm} BPM · ±
                                       {Math.round(run.stdevMs)} 毫秒
                                       {deltaBpm !== null && deltaBpm !== 0 && (

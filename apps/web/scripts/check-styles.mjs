@@ -2185,6 +2185,23 @@ expect(
   })(),
 );
 
+expect(
+  "慢得最多的那一遍点红点、补账里的曲名点得动、热力图小结带补账 (v0.206.0)",
+  (() => {
+    const dot = anyDecls(".song-seg-run-slow");
+    const name = anyDecls(".song-seg-makeup-name");
+    const summary = anyDecls(".heat-makeup");
+    return (
+      Number.parseInt(dot.get("width") || "0", 10) >= 4 &&
+      Number.parseInt(dot.get("height") || "0", 10) >= 4 &&
+      (dot.get("background") || "").includes("var(--red)") &&
+      (name.get("cursor") || "") === "pointer" &&
+      Number.parseInt(name.get("min-height") || "0", 10) >= 40 &&
+      (summary.get("color") || "").includes("var(--green)")
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }
