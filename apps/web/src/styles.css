@@ -7628,9 +7628,36 @@ button.steady-best-tag:hover {
   vertical-align: 1px;
 }
 
-/* 热力图小结里的补账（v0.206.0）：跟天数、分钟数同一行，颜色收一点 */
+/* 「最慢一遍」写出来（v0.207.0）：手机上没有 hover，只靠红点说不清是什么 */
+.song-seg-run-slow-tag {
+  margin-right: 6px;
+  color: var(--red);
+  font-size: 10px;
+}
+
+/* 热力图小结里的补账（v0.206.0）：跟天数、分钟数同一行，颜色收一点
+   v0.207.0 起它是个按钮：点一下只看没补完的那几天 */
 .heat-makeup {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
   color: var(--green);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.heat-makeup.on {
+  color: var(--accent);
+}
+
+.heat-makeup:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
 }
 
 /* 这一遍比上一遍快 / 慢（v0.205.0）：贴在日期行末，不在文字里混着读 */
@@ -7638,6 +7665,10 @@ button.steady-best-tag:hover {
   margin-left: 6px;
   color: var(--muted);
   font-size: 11px;
+  /* 点它跟点整行一样：按这一天的速度再练（v0.207.0）。
+     11px 的中文上点线压在字底，看着像被划掉——改成留一小段距的底边 */
+  padding-bottom: 2px;
+  border-bottom: 1px dotted currentColor;
 }
 
 .song-seg-run-delta.up {

@@ -2202,6 +2202,22 @@ expect(
   })(),
 );
 
+expect(
+  "「最慢一遍」写出来、补账小结点得动、快慢数字像能点 (v0.207.0)",
+  (() => {
+    const tag = anyDecls(".song-seg-run-slow-tag");
+    const summary = anyDecls(".heat-makeup");
+    const delta = anyDecls(".song-seg-run-delta");
+    return (
+      (tag.get("color") || "").includes("var(--red)") &&
+      Number.parseInt(tag.get("font-size") || "99", 10) <= 11 &&
+      (summary.get("cursor") || "") === "pointer" &&
+      Number.parseInt(summary.get("min-height") || "0", 10) >= 40 &&
+      (delta.get("border-bottom") || "").includes("dotted")
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

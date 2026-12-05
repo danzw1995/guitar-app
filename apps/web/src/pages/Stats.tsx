@@ -466,6 +466,12 @@ export default function Stats() {
   );
   const makeupCount = weekMakeups.length;
   const makeupLeft = weekMakeups.filter((item) => item.done !== true).length;
+  // 点小结里那句「补完 K 首」只看没补完的那几天（v0.207.0）——补账不是清单，
+  // 缺的那几笔才要催
+  const [onlyMakeupLeft, setOnlyMakeupLeft] = useState(false);
+  const shownMakeups = onlyMakeupLeft
+    ? weekMakeups.filter((item) => item.done !== true)
+    : weekMakeups;
   const makeupDone = makeupCount - makeupLeft;
   const songSegGroups = songRows
     .map((row) => {
@@ -1783,10 +1789,21 @@ export default function Stats() {
             最近 {heat.weeks.length} 周 · {heat.days} 天 · {heat.total} 分钟
             {/* 补一首的账也写在这行（v0.206.0）：热力图看「哪天有空」，补账看「哪天空的那天补上了」 */}
             {makeupCount > 0 && (
-              <span className="heat-makeup">
+              // 点这一句只看没补完的（v0.207.0）；手机没有 hover，所以把状态写进文字里
+              <button
+                type="button"
+                className={`heat-makeup${onlyMakeupLeft ? " on" : ""}`}
+                aria-pressed={onlyMakeupLeft}
+                title={onlyMakeupLeft ? "点一下看全部补账" : "点一下只看没补完的那几天"}
+                onClick={() => {
+                  setOnlyMakeupLeft((value) => !value);
+                  setOpenMakeups(true);
+                }}
+              >
                 {" "}
                 · 这周补完 {makeupDone} 首 / 补了 {makeupCount} 首
-              </span>
+                {onlyMakeupLeft ? "（只看没补完）" : ""}
+              </button>
             )}
           </span>
           <span className="heat-scale" aria-hidden="true">
@@ -2122,7 +2139,10 @@ export default function Stats() {
               {/* 补的是哪几首（v0.204.0）：没走完的一行给「接着补」，不用再从「没练的那天」摸进去 */}
               {makeupCount > 0 && openMakeups && (
                 <ul className="song-seg-makeups" data-seg-makeups="">
-                  {weekMakeups.map((item) => {
+                  {shownMakeups.length === 0 && (
+                    <li className="muted">{onlyMakeupLeft ? "这周补的都走完了。" : "这周还没补过。"}</li>
+                  )}
+                  {shownMakeups.map((item) => {
                     const song = SONGS.find((entry) => entry.id === item.songId);
                     return (
                       <li key={`${item.date}-${item.songId}`} className="song-seg-makeup-row">
@@ -2487,17 +2507,21 @@ export default function Stats() {
                                       }
                                     >
                                       {slowest && (
-                                        <span
-                                          className="song-seg-run-slow"
-                                          title="这一遍比上一遍慢得最多"
-                                          aria-hidden="true"
-                                        />
+                                        <>
+                                          <span
+                                            className="song-seg-run-slow"
+                                            title="这一遍比上一遍慢得最多"
+                                            aria-hidden="true"
+                                          />
+                                          <span className="song-seg-run-slow-tag">最慢一遍</span>
+                                        </>
                                       )}
                                       {run.date.slice(5)} · {run.bpm} BPM · ±
                                       {Math.round(run.stdevMs)} 毫秒
                                       {deltaBpm !== null && deltaBpm !== 0 && (
                                         <span
                                           className={`song-seg-run-delta${deltaBpm > 0 ? " up" : " down"}`}
+                                          title="点一下：按这一天的速度再练这一段"
                                         >
                                           {deltaBpm > 0 ? `快 ${deltaBpm}` : `慢 ${Math.abs(deltaBpm)}`}
                                         </span>

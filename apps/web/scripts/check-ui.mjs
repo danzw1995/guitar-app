@@ -8482,6 +8482,44 @@ try {
       "」） · 曲名「" + v206Name.head + "」）",
   );
 
+  // 18at：小结里那句补账点一下只看没补完的、「最慢一遍」写出来（v0.207.0）
+  js(
+    "(() => { const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); }; localStorage.setItem('guitar.rhythm.v1', JSON.stringify({ 'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: day(0), title: '小星星 · 整首连弹', wholeRuns: 2, seg: { from: 2, to: 3 }, segHistory: [{ from: 2, to: 3, at: day(0), times: 3 }], steadyHistory: [{ date: day(2), bpm: 76, stdevMs: 12, fromBar: 2, toBar: 3 }, { date: day(1), bpm: 92, stdevMs: 8, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 80, stdevMs: 13, fromBar: 2, toBar: 3 }] } })); localStorage.setItem('guitar.makeups.v1', JSON.stringify([{ date: day(1), songId: 'song-joy', done: true }, { date: day(0), songId: 'song-star' }])); return 'ok'; })()",
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  js("(() => { document.querySelector('.heat-makeup')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v207 = JSON.parse(
+    plain(
+      js(
+        "(() => ({ pressed: document.querySelector('.heat-makeup')?.getAttribute('aria-pressed'), text: document.querySelector('.heat-makeup')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', rows: [...document.querySelectorAll('.song-seg-makeup-row')].map((row) => row.textContent?.replace(/\\s+/g, ' ').trim() ?? '') }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-count')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v207Slow = JSON.parse(
+    plain(
+      js(
+        "(() => ({ tags: [...document.querySelectorAll('.song-seg-run-slow-tag')].map((node) => node.textContent?.trim() ?? ''), delta: document.querySelector('.song-seg-run-delta')?.getAttribute('title') ?? '' }))()",
+      ),
+    ),
+  );
+  js("(() => { localStorage.removeItem('guitar.makeups.v1'); return 'ok'; })()");
+  log(
+    v207.pressed === "true" &&
+      v207.text.includes("只看没补完") &&
+      v207.rows.length === 1 &&
+      v207.rows[0].includes("没走完") &&
+      v207Slow.tags.length === 1 &&
+      v207Slow.tags[0] === "最慢一遍" &&
+      v207Slow.delta.includes("按这一天的速度"),
+    "统计页：补账小结点一下只看没补完的 · 「最慢一遍」写得出来（" +
+      "小结「" + v207.text.slice(0, 22) + "」 · 只剩 " + String(v207.rows.length) +
+      " 行「" + (v207.rows[0] || "").slice(0, 20) + "」 · 标签「" + (v207Slow.tags[0] || "") + "」）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {
