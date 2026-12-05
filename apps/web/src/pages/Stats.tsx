@@ -480,6 +480,8 @@ export default function Stats() {
   const gapSong =
     [...songRows].sort((a, b) => b.sessions - a.sessions)[0]?.song ?? SONGS[0];
   const makeupDone = makeupCount - makeupLeft;
+  // 补账按「天」数（v0.209.0）：一天补两首也只算一天，跟热力图那边的口径一致
+  const makeupDays = new Set(weekMakeups.map((item) => item.date)).size;
   const songSegGroups = songRows
     .map((row) => {
       const rows = [...row.segHistory]
@@ -575,6 +577,9 @@ export default function Stats() {
   );
   /** 点开哪一段的逐次记录（v0.203.0）：一次只开一段，不然行之间全是列表。 */
   const [openRuns, setOpenRuns] = useState<string | null>(null);
+  // 点「最慢一遍」展开那一遍的逐拍（v0.209.0）：判稳时存过 offsets 才有，
+  // 这些数据一直在 guitar.steady.v1 里，只是以前没人看
+  const [openBeats, setOpenBeats] = useState<string | null>(null);
   /** 切图例并写回设置（v0.202.0）：再点一次同一枚就回到两个都画。 */
   const toggleMark = (which: "best" | "fast"): void => {
     const next: "both" | "best" | "fast" = markFilter === which ? "both" : which;
@@ -1877,7 +1882,22 @@ export default function Stats() {
                 </ul>
               </>
             ) : (
-              <p className="heat-detail-meta">那天没练。</p>
+              // 没练的那天：直接给「补一首」（v0.209.0）——先点格子再跑回上面那句太绕
+              <div className="heat-detail-empty">
+                <span className="heat-detail-meta">那天没练。</span>
+                <button
+                  type="button"
+                  className="btn-quiet heat-detail-go"
+                  title={`补一首「${gapSong.title}」整首连弹`}
+                  onClick={() => {
+                    addMakeup(gapSong.id, day);
+                    setMakeupBump((value) => value + 1);
+                    goTo("songs", undefined, { run: gapSong.id });
+                  }}
+                >
+                  补一首 →
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -2164,8 +2184,8 @@ export default function Stats() {
                     title={makeupLeft > 0 ? `${makeupLeft} 首还没走完，点开看` : "点开看补的是哪几首"}
                     onClick={() => setOpenMakeups((value) => !value)}
                   >
-                    这周补了 {makeupCount} 首
-                    {makeupDone > 0 ? ` · 走完 ${makeupDone}` : ""}
+                    本周补了 {makeupDays} 天
+                    {makeupDone > 0 ? ` · ${makeupDone} 首走完` : ""}
                     {makeupLeft > 0 ? ` · ${makeupLeft} 首没走完` : ""}
                   </button>
                 )}
@@ -2200,6 +2220,13 @@ export default function Stats() {
                     };
                     return (
                       <li key={`${item.date}-${item.songId}`} className="song-seg-makeup-row">
+                        {/* 走完的打个勾（v0.209.0）：清单里一眼看出哪笔账结了 */}
+                        <span
+                          className={`song-seg-makeup-check${item.done === true ? " on" : ""}`}
+                          aria-hidden="true"
+                        >
+                          {item.done === true ? "✓" : ""}
+                        </span>
                         <span className="song-seg-makeup-date">{item.date.slice(5)}</span>
                         {/* 曲名本身也是入口（v0.206.0）：想再练这首，不必绕到「接着补」 */}
                         {song === undefined ? (
@@ -2547,6 +2574,8 @@ export default function Stats() {
                                     previousRun === undefined ? null : run.bpm - previousRun.bpm;
                                   const slowest =
                                     deltaBpm !== null && deltaBpm < 0 && deltaBpm === worstDrop;
+                                  const runKey = `${group.song.id}-${run.date}`;
+                                  const beatsOpen = openBeats === runKey;
                                   return (
                                   <li key={run.date} className="song-seg-run-item">
                                     {/* 「最慢一遍」单独是个按钮（v0.208.0）：点它跟点整行是同一个动作，
@@ -2555,14 +2584,12 @@ export default function Stats() {
                                       <button
                                         type="button"
                                         className="song-seg-run-slow-btn"
-                                        title="点一下：按这一天的速度只练这一段"
+                                        aria-expanded={beatsOpen}
+                                        title={beatsOpen ? "收起逐拍" : "点一下看这一遍的逐拍"}
                                         onClick={() =>
-                                          goTo("songs", undefined, {
-                                            run: group.song.id,
-                                            bpm: String(run.bpm),
-                                            from: String(item.seg.from),
-                                            to: String(item.seg.to),
-                                          })
+                                          setOpenBeats((current) =>
+                                            current === runKey ? null : runKey,
+                                          )
                                         }
                                       >
                                         <span
@@ -2612,6 +2639,60 @@ export default function Stats() {
                                     >
                                       那天
                                     </button>
+                                    {/* 逐拍明细（v0.209.0）：判稳时存过 offsets 才画得出来；
+                                        点「最慢一遍」展开，图「偏得最多的一拍」一眼看见 */}
+                                    {beatsOpen && (
+                                      <div className="song-seg-beats" data-seg-beats="">
+                                        {(() => {
+                                          const saved = loadRuns().find(
+                                            (item) =>
+                                              item.date === run.date &&
+                                              Math.round(item.bpm) === run.bpm,
+                                          );
+                                          const offsets = saved?.offsets ?? [];
+                                          if (offsets.length === 0) {
+                                            return (
+                                              <p className="song-seg-beat-none">
+                                                这一遍没存逐拍数据——判稳时在面板里勾上「录下来」才有。
+                                              </p>
+                                            );
+                                          }
+                                          return (
+                                            <ul className="song-seg-beat-list">
+                                              {offsets.map((offset, beatIndex) => (
+                                                <li
+                                                  key={beatIndex}
+                                                  className={`song-seg-beat${offset < 0 ? " early" : offset > 0 ? " late" : ""}`}
+                                                >
+                                                  第 {beatIndex + 1} 拍
+                                                  {offset < 0
+                                                    ? ` 抢 ${Math.abs(offset)}`
+                                                    : offset > 0
+                                                      ? ` 拖 ${offset}`
+                                                      : " 准"}
+                                                  <span className="song-seg-beat-ms">毫秒</span>
+                                                </li>
+                                              ))}
+                                            </ul>
+                                          );
+                                        })()}
+                                        <button
+                                          type="button"
+                                          className="btn-quiet song-seg-beat-go"
+                                          title={`按 ${run.date.slice(5)} 的 ${run.bpm} BPM 再练这一段`}
+                                          onClick={() =>
+                                            goTo("songs", undefined, {
+                                              run: group.song.id,
+                                              bpm: String(run.bpm),
+                                              from: String(item.seg.from),
+                                              to: String(item.seg.to),
+                                            })
+                                          }
+                                        >
+                                          按这一天再练
+                                        </button>
+                                      </div>
+                                    )}
                                   </li>
                                   );
                                 })}

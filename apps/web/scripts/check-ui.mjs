@@ -8315,7 +8315,7 @@ try {
       v203Best.note.includes("第 2–3 小节") &&
       v203Makeup.count === 1 &&
       v203Makeup.song.startsWith("song-star") &&
-      v203Tag.tag.includes("这周补了 1 首"),
+      v203Tag.tag.includes("本周补了 1 天"),
     "统计页：「N 次」能展开这一段逐次记录 · 最稳那枚圈点得动 · 补一首记一笔（" +
       "展开 " + String(v203Runs.count) + " 行 · 首行「" + v203Runs.first.slice(0, 18) + "」 · 录音「" +
       v203Best.note.slice(0, 16) + "」 · 补一首 " + String(v203Makeup.count) + " 条 · 标记「" +
@@ -8419,7 +8419,7 @@ try {
   );
   js("(() => { localStorage.removeItem('guitar.makeups.v1'); return 'ok'; })()");
   log(
-    v205Tag.tag.includes("走完 1") &&
+    v205Tag.tag.includes("1 首走完") &&
       v205Runs.texts.length === 3 &&
       !v205Runs.texts[0].includes("快") &&
       v205Runs.texts[1].includes("快 8") &&
@@ -8569,6 +8569,86 @@ try {
     "统计页：补账按那天圈的那段进 · 本周最该补的一天能点（" +
       "那天「" + v208Gap.day + "」 · 补一首「" + v208GapGo.head + "」 · 补账 " +
       String(v208GapGo.makeups) + " 条 · 圈住 " + v208Seg.from + "–" + v208Seg.to + "）",
+  );
+
+  // 18av：补账打勾 + 本周补了几天、最慢一遍展开逐拍、没练的那天明细里补一首（v0.209.0）
+  js(
+    "(() => { const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); }; localStorage.setItem('guitar.rhythm.v1', JSON.stringify({ 'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: day(0), title: '小星星 · 整首连弹', wholeRuns: 2, seg: { from: 2, to: 3 }, segHistory: [{ from: 2, to: 3, at: day(0), times: 3 }], steadyHistory: [{ date: day(3), bpm: 84, stdevMs: 10, fromBar: 2, toBar: 3 }, { date: day(2), bpm: 76, stdevMs: 12, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 92, stdevMs: 8, fromBar: 2, toBar: 3 }], history: [] } })); localStorage.setItem('guitar.makeups.v1', JSON.stringify([{ date: day(1), songId: 'song-joy', done: true }, { date: day(0), songId: 'song-star' }])); localStorage.setItem('guitar.steady.v1', JSON.stringify([{ id: 'seed-209', date: day(2), bpm: 76, stdevMs: 12, hits: 4, bars: 2, offsets: [-8, 15, -3, 4] }])); return 'ok'; })()",
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  js("(() => { document.querySelector('.song-seg-makeup')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v209Makeup = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ tag: document.querySelector('.song-seg-makeup')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', checks: [...document.querySelectorAll('.song-seg-makeup-check')].map((node) => (node.textContent ?? '').trim()) }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-count')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { document.querySelector('.song-seg-run-slow-btn')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v209Beats = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ panel: document.querySelectorAll('[data-seg-beats]').length, beats: [...document.querySelectorAll('.song-seg-beat')].map((node) => node.textContent?.replace(/\\s+/g, ' ').trim() ?? '') }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-beat-go')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v209Go = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ hash: location.hash, speed: document.querySelector(\".follow input[aria-label*='起始速度']\")?.value ?? '' }))()",
+      ),
+    ),
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1000);
+  js(
+    "(() => { const cells = [...document.querySelectorAll('.heat-cell')].filter((node) => !node.disabled && !node.classList.contains('future')); const target = cells.find((node) => (node.getAttribute('aria-label') ?? '').includes('没练')); target?.click(); return 'ok'; })()",
+  );
+  await sleep(500);
+  const v209Empty = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ go: document.querySelector('.heat-detail-go')?.textContent?.trim() ?? '', makeups: (JSON.parse(localStorage.getItem('guitar.makeups.v1') || '[]') || []).length }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.heat-detail-go')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v209EmptyGo = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ hash: location.hash, makeups: (JSON.parse(localStorage.getItem('guitar.makeups.v1') || '[]') || []).length }))()",
+      ),
+    ),
+  );
+  js(
+    "(() => { localStorage.removeItem('guitar.makeups.v1'); localStorage.removeItem('guitar.steady.v1'); return 'ok'; })()",
+  );
+  log(
+    v209Makeup.tag.includes("本周补了") &&
+      v209Makeup.tag.includes("1 首走完") &&
+      v209Makeup.checks.includes("✓") &&
+      v209Beats.panel === 1 &&
+      v209Beats.beats.length === 4 &&
+      v209Beats.beats[0].includes("抢 8") &&
+      v209Beats.beats[1].includes("拖 15") &&
+      v209Go.hash.startsWith("#songs") &&
+      v209Go.speed === "76" &&
+      v209Empty.go === "补一首 →" &&
+      v209EmptyGo.hash.startsWith("#songs") &&
+      v209EmptyGo.makeups > v209Empty.makeups,
+    "统计页：补账打勾、最慢一遍展开逐拍、没练的那天明细里补一首（" +
+      "小结「" + v209Makeup.tag.slice(0, 20) + "」 · 勾 " + String(v209Makeup.checks.join("")) +
+      " · 逐拍 " + String(v209Beats.beats.length) + " 条「" + (v209Beats.beats[0] || "").slice(0, 8) +
+      "」 · 再练 " + v209Go.speed + " BPM · 空明细「" + v209Empty.go + "」 · 补账 " +
+      String(v209EmptyGo.makeups) + " 条）",
   );
 
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);

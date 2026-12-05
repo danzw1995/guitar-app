@@ -2219,6 +2219,20 @@ expect(
 );
 
 expect(
+  "逐拍一串小药丸、「抢」用强调色、补账勾是 16px 小方块、明细里的补一首够高 (v0.209.0)",
+  (() => {
+    const beat = anyDecls(".song-seg-beat");
+    const early = anyDecls(".song-seg-beat.early");
+    const check = anyDecls(".song-seg-makeup-check");
+    const go = anyDecls(".heat-detail-go");
+    return (
+      (beat.get("border-radius") || "") !== "" &&
+      Number.parseFloat(beat.get("font-size") || "0") <= 11 &&
+      (early.get("color") || "").includes("var(--accent)") &&
+      Number.parseFloat(check.get("width") || "0") === 16 &&
+      Number.parseInt(go.get("min-height") || "0", 10) >= 40
+    );
+  })(),
   "「最慢一遍」是能聚焦的按钮、本周最该补的那天一行两个入口 (v0.208.0)",
   (() => {
     const slow = anyDecls(".song-seg-run-slow-btn");

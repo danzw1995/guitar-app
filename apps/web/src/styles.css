@@ -7562,6 +7562,8 @@ button.steady-best-tag:hover {
 
 .song-seg-run-item {
   display: flex;
+  /* 逐拍明细要能掉到下一行（v0.209.0） */
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
@@ -7615,6 +7617,92 @@ button.steady-best-tag:hover {
 .song-seg-run-day:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 1px;
+}
+
+/* 逐拍明细（v0.209.0）：一串小药丸，「抢」用橙、「拖」用灰，点最偏的那拍不用先看波形 */
+.song-seg-beats {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.song-seg-beat-none {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.song-seg-beat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.song-seg-beat {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(139, 148, 158, 0.14);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.song-seg-beat.early {
+  background: rgba(232, 176, 75, 0.18);
+  color: var(--accent);
+}
+
+.song-seg-beat-ms {
+  margin-left: 3px;
+  opacity: 0.7;
+}
+
+.song-seg-beat-go {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* 补账清单里走完的那笔打个勾（v0.209.0） */
+.song-seg-makeup-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  color: var(--green);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.song-seg-makeup-check.on {
+  border-color: var(--green);
+  background: rgba(63, 185, 80, 0.16);
+}
+
+/* 没练的那天：明细里直接给「补一首」（v0.209.0） */
+.heat-detail-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.heat-detail-go {
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--accent);
+  font-size: 12px;
 }
 
 /* 这一遍比上一遍慢得最多（v0.206.0）：灰字压在长句里看不清，点一颗红点 */
