@@ -2264,6 +2264,20 @@ expect(
   })(),
 );
 
-console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
+expect("「上次停在第几节」能点、循环时放大的波形是强调色轮廓、竖线够清楚 (v0.212.0)", (() => {
+  const stopped = anyDecls(".song-seg-makeup-stopped");
+  const wave = anyDecls(".song-seg-beat-wave");
+  const wavePath = anyDecls(".song-seg-beat-wave path");
+  const head = anyDecls(".song-seg-beat-playhead");
+  return (
+    parseFloat(stopped.get("min-height") || "0") >= 40 &&
+    stopped.get("cursor") === "pointer" &&
+    wave.get("display") === "block" &&
+    wavePath.get("fill") === "var(--accent)" &&
+    head.get("stroke") === "var(--text)"
+  );
+})());
+console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  
+console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

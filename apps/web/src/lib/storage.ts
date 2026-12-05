@@ -84,6 +84,8 @@ export interface Settings {
   songSortWhole: boolean;
   /** 「走通速度」那块只看判过稳的（v0.190.0）。 */
   songJudgeOnly: boolean;
+  /** 练习页「补哪一首」记住上一首（v0.212.0）：下次默认还是它 */
+  gapSong: string;
   /** 段折线上只画哪种标记（v0.202.0）：两个都画 / 只留最稳 / 只留最快。 */
   segMark: "both" | "best" | "fast";
 }
@@ -112,6 +114,7 @@ export const DEFAULT_SETTINGS: Settings = {
   songLast: "",
   songSortWhole: false,
   songJudgeOnly: false,
+  gapSong: "",
   segMark: "both",
 };
 
@@ -860,6 +863,7 @@ export function loadSettings(): Settings {
     typeof songLastRaw === "string" && /^[a-z0-9-]{1,40}$/.test(songLastRaw) ? songLastRaw : "";
   const songSortWhole = v.songSortWhole === true;
   const songJudgeOnly = v.songJudgeOnly === true;
+  const gapSong = typeof v.gapSong === "string" && /^[a-z0-9-]{1,40}$/.test(v.gapSong) ? v.gapSong : "";
   const segMark: Settings["segMark"] =
     v.segMark === "best" || v.segMark === "fast" ? v.segMark : "both";
 
@@ -887,6 +891,7 @@ export function loadSettings(): Settings {
     songLast,
     songSortWhole,
     songJudgeOnly,
+    gapSong,
     segMark,
   };
 }
@@ -916,6 +921,7 @@ export function saveSettings(settings: Settings): void {
     songLast: settings.songLast,
     songSortWhole: settings.songSortWhole,
     songJudgeOnly: settings.songJudgeOnly,
+    gapSong: settings.gapSong,
     segMark: settings.segMark,
   });
 }

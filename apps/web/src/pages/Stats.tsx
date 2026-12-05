@@ -42,6 +42,7 @@ import {
 } from "../lib/segments";
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
 import { addMakeup, loadMakeups, makeupsBetween, setMakeupDone } from "../lib/makeup";
+import { decodeWave, waveShapePath } from "../lib/wave";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
 import { goTo, parseHash } from "../lib/nav";
@@ -605,11 +606,36 @@ export default function Stats() {
   /** 正在循环的那一拍（v0.211.0）：键是 `${song.id}-${date}`，切面板时一起停。 */
   const [beatLoop, setBeatLoop] = useState<{ key: string; beat: number } | null>(null);
   const beatLoopRef = useRef<HTMLAudioElement | null>(null);
+  // 循环时把这一拍的波形放大（v0.212.0）：光有药丸高亮看不出来这一拍是抢是拖
+  const [beatWave, setBeatWave] = useState<{ key: string; path: string } | null>(null);
+  const [beatPlayhead, setBeatPlayhead] = useState(0);
+  const loopWindowRef = useRef<{ start: number; end: number } | null>(null);
   const stopBeatLoop = (): void => {
     beatLoopRef.current?.pause();
     beatLoopRef.current = null;
+    loopWindowRef.current = null;
     setBeatLoop(null);
   };
+  // 循环时跟一根竖线（v0.212.0）：波形放大以后要能看出这一拍走到哪儿了
+  useEffect(() => {
+    if (beatLoop === null) {
+      setBeatPlayhead(0);
+      return;
+    }
+    let frame = 0;
+    const tick = (): void => {
+      const audio = beatLoopRef.current;
+      const range = loopWindowRef.current;
+      if (audio !== null && range !== null) {
+        const span = Math.max(0.001, range.end - range.start);
+        const ratio = (audio.currentTime - range.start) / span;
+        setBeatPlayhead(Math.min(1, Math.max(0, ratio)));
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [beatLoop]);
   useEffect(
     () => () => {
       segAudioRef.current?.pause();
@@ -735,7 +761,9 @@ export default function Stats() {
     }
     const token = segAudioToken.current + 1;
     segAudioToken.current = token;
-    const audio = new Audio(run.audio);
+    // 取出来存一份：闭包里用 `run.audio` 会丢掉类型收窄（v0.212.0）
+    const audioSource = run.audio;
+    const audio = new Audio(audioSource);
     const beatSeconds = 60 / Math.max(40, bpm);
     const start = Math.max(0, beatIndex * beatSeconds - 0.25);
     const end = start + beatSeconds + 0.45;
@@ -753,6 +781,31 @@ export default function Stats() {
     });
     setBeatLoop({ key, beat: beatIndex });
     setSegAudioNote(`${where}正在循环第 ${beatIndex + 1} 拍。`);
+    // 放大这一拍的波形（v0.212.0）：从整段录音的峰值里截这一段再重采样成 110 列
+    loopWindowRef.current = { start, end };
+    setBeatWave(null);
+    void (async () => {
+      const wave = await decodeWave(audioSource, 900);
+      if (wave === null || segAudioToken.current !== token) return;
+      if (wave.seconds <= 0) return;
+      const perColumn = wave.seconds / wave.peaks.length;
+      const from = Math.max(0, Math.floor(start / perColumn));
+      const to = Math.min(wave.peaks.length, Math.ceil(end / perColumn));
+      const slice = wave.peaks.slice(from, Math.max(from + 2, to));
+      const columns = 110;
+      const step = slice.length / columns;
+      const resampled = Array.from({ length: columns }, (_, index) => {
+        const begin = Math.floor(index * step);
+        const finish = Math.max(begin + 1, Math.floor((index + 1) * step));
+        let peak = 0;
+        for (let cursor = begin; cursor < finish && cursor < slice.length; cursor += 1) {
+          peak = Math.max(peak, slice[cursor]);
+        }
+        return peak;
+      });
+      if (segAudioToken.current !== token) return;
+      setBeatWave({ key, path: waveShapePath(resampled) });
+    })();
   };
 
   // 和弦转换：四组进行各自练到多快（`guitar.chords.v1`，v0.59.0 起）
@@ -2359,7 +2412,21 @@ export default function Stats() {
                         )}
                         <span className="muted">{item.done === true ? "走完了" : "没走完"}</span>
                         {item.done !== true && stoppedAt !== undefined && (
-                          <span className="song-seg-makeup-stopped">上次停在第 {stoppedAt} 节</span>
+                          /* 点一下从那一节开始跟练（v0.212.0）：不用再从第一小节摸过去 */
+                          <button
+                            type="button"
+                            className="song-seg-makeup-stopped"
+                            title={`从第 ${stoppedAt} 节开始跟练`}
+                            onClick={() =>
+                              goTo("songs", undefined, {
+                                run: item.songId,
+                                from: String(stoppedAt),
+                                to: String(stoppedAt),
+                              })
+                            }
+                          >
+                            上次停在第 {stoppedAt} 节
+                          </button>
                         )}
                         {item.done !== true && song !== undefined && (
                           <button
@@ -2807,6 +2874,25 @@ export default function Stats() {
                                                   {beatLoop?.key === loopKey ? "停循环" : "循环这一拍"}
                                                 </button>
                                               </div>
+                                              {/* 放大这一拍的波形（v0.212.0）：竖线跟到哪儿就是放到哪儿 */}
+                                              {beatLoop?.key === loopKey && beatWave !== null && beatWave.key === loopKey && (
+                                                <svg
+                                                  className="song-seg-beat-wave"
+                                                  viewBox="0 0 220 34"
+                                                  role="img"
+                                                  aria-label={`第 ${beatLoop.beat + 1} 拍的波形，竖线跟着放`}
+                                                  data-beat-wave=""
+                                                >
+                                                  <path d={beatWave.path} />
+                                                  <line
+                                                    className="song-seg-beat-playhead"
+                                                    x1={beatPlayhead * 220}
+                                                    x2={beatPlayhead * 220}
+                                                    y1={1}
+                                                    y2={33}
+                                                  />
+                                                </svg>
+                                              )}
                                               <ul className="song-seg-beat-list">
                                               {offsets.map((offset, beatIndex) => (
                                                 <li key={beatIndex}>

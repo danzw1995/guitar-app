@@ -8882,6 +8882,77 @@ try {
       " · 补的是 " + v211Pick.last + "）",
   );
 
+  // 18ay) 「上次停在第几节」点一下从那节开始；练习页「补哪一首」记住上一首 (v0.212.0)
+  const v212Seed = js(`(() => {
+    const day = (n) => {
+      const date = new Date();
+      date.setDate(date.getDate() - n);
+      return date.toLocaleDateString("sv-SE");
+    };
+    const today = day(0);
+    localStorage.setItem("guitar.rhythm.v1", JSON.stringify({
+      "song-star-run": {
+        bestBpm: 92, sessions: 3, minutes: 9, lastAt: today,
+        title: "小星星 · 整首连弹", wholeRuns: 1, lastBar: 2,
+        seg: { from: 2, to: 3 },
+        segHistory: [{ from: 2, to: 3, at: today, times: 3 }],
+        steadyHistory: [{ date: today, bpm: 84, stdevMs: 8, fromBar: 2, toBar: 3 }]
+      }
+    }));
+    localStorage.setItem("guitar.makeups.v1", JSON.stringify([{ date: today, songId: "song-star" }]));
+    return JSON.stringify({ today });
+  })()`);
+  const v212SeedInfo = JSON.parse(plain(v212Seed));
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  await js(`(() => { document.querySelector(".song-seg-makeup")?.click(); return "1"; })()`);
+  await sleep(400);
+  const v212Stopped = plain(js(`(() => {
+    const button = document.querySelector(".song-seg-makeup-stopped");
+    const text = button?.textContent ?? "";
+    button?.click();
+    return JSON.stringify({ text, title: button?.title ?? "" });
+  })()`));
+  await sleep(900);
+  const v212Jump = plain(js(`(() => JSON.stringify({
+    hash: location.hash,
+    from: document.querySelector('.follow select[aria-label="循环从第几小节开始"]')?.value ?? "",
+    head: document.querySelector(".follow h3")?.textContent ?? ""
+  }))()`));
+  await ab(["open", `${URL}?r=${Date.now()}#practice`]);
+  await sleep(1000);
+  await js(`(() => {
+    const select = document.querySelector(".practice-gap-select");
+    if (!select) return "0";
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+    setter.call(select, "song-joy");
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return "1";
+  })()`);
+  await sleep(500);
+  await ab(["reload"]);
+  await sleep(900);
+  const v212Gap = plain(js(`(() => JSON.stringify({
+    value: document.querySelector(".practice-gap-select")?.value ?? "",
+    stored: (localStorage.getItem("guitar.settings.v1") ?? "").includes("gapSong")
+  }))()`));
+  log((() => {
+    const seed = v212SeedInfo;
+    const stopped = JSON.parse(v212Stopped);
+    const jump = JSON.parse(v212Jump);
+    const gap = JSON.parse(v212Gap);
+    return (
+      typeof seed.today === "string" &&
+      stopped.text.includes("第 2 节") &&
+      jump.hash.startsWith("#songs") &&
+      jump.from === "2" &&
+      jump.head.includes("整首连弹") &&
+      gap.value === "song-joy" &&
+      gap.stored === true
+    );
+  })(), "练习页「补哪一首」记住上一首、补账里的停在第几节点一下就从那节开始 (v0.212.0)", `今天 ${v212SeedInfo.today} · 停在第 2 节「${JSON.parse(v212Stopped).text}」 · 跳转「${JSON.parse(v212Jump).from}/${JSON.parse(v212Jump).head}」 · 记住「${JSON.parse(v212Gap).value}」`);
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

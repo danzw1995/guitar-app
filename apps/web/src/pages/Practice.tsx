@@ -45,6 +45,7 @@ import {
   savePauses,
   savePractice,
   saveRhythm,
+  saveSettings,
   saveSkips,
   skipsOf,
   type PauseLog,
@@ -644,7 +645,11 @@ export default function Practice() {
     );
   }, [records, today]);
   // 补哪一首（v0.211.0）：默认最近练过的那首，下拉里按「最近练过」排
-  const [gapPick, setGapPick] = useState<string | null>(null);
+  // 上次挑的是哪一首（v0.212.0）：存进设置，第二天打开默认还是它
+  const [gapPick, setGapPick] = useState<string | null>(() => {
+    const saved = loadSettings().gapSong;
+    return saved === "" ? null : saved;
+  });
   const gapOptions = useMemo(
     () =>
       [...SONGS].sort((a, b) =>
@@ -894,7 +899,11 @@ export default function Practice() {
               className="practice-gap-select"
               aria-label="补哪一首"
               value={gapPickSong.id}
-              onChange={(event) => setGapPick(event.target.value)}
+              onChange={(event) => {
+                setGapPick(event.target.value);
+                // 记住这一首（v0.212.0）：下次打开练习页默认还是它
+                saveSettings({ ...loadSettings(), gapSong: event.target.value });
+              }}
             >
               {gapOptions.map((song) => (
                 <option key={song.id} value={song.id}>

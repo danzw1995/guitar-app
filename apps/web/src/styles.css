@@ -7736,10 +7736,51 @@ button.steady-best-tag:hover {
 }
 
 /* 补账里「上次停在第 N 节」（v0.211.0） */
+/* 「上次停在第 N 节」现在是按钮（v0.212.0）：点一下从那一节开始跟练 */
 .song-seg-makeup-stopped {
+  min-height: 40px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
   color: var(--accent);
+  font: inherit;
   font-size: 11px;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.song-seg-makeup-stopped:hover {
+  border-color: var(--accent);
+}
+
+.song-seg-makeup-stopped:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* 放大这一拍的波形（v0.212.0）：一条填充轮廓 + 一根竖线跟着放 */
+.song-seg-beat-wave {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: 44px;
+  margin: 2px 0 4px;
+  overflow: visible;
+}
+
+.song-seg-beat-wave path {
+  fill: var(--accent);
+  fill-opacity: 0.42;
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.song-seg-beat-playhead {
+  stroke: var(--text);
+  stroke-width: 1.2;
+  stroke-linecap: round;
 }
 
 .song-seg-beat {
