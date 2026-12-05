@@ -7714,7 +7714,7 @@ try {
   await sleep(1500);
   const v193Stats = JSON.parse(
     plain(
-      js("(() => { const rows = [...document.querySelectorAll('.song-seg-list .song-seg-row')]; return JSON.stringify({ count: rows.length, group: document.querySelector('.song-seg-song')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', first: rows[0]?.textContent?.replace(/\\s+/g, ' ').trim() ?? '' }); })()"),
+      js("(() => { const rows = [...document.querySelectorAll('.song-seg-list .song-seg-row')]; return JSON.stringify({ count: rows.length, group: document.querySelector('.song-seg-song')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', first: ((rows[0]?.closest('.song-seg-item')?.querySelector('.song-seg-count')?.textContent ?? '') + ' ' + (rows[0]?.textContent?.replace(/\\s+/g, ' ').trim() ?? '')).trim() }); })()"),
     ),
   );
   js("(() => { document.querySelector('.song-seg-list .song-seg-row')?.click(); return 'ok'; })()");
@@ -7806,7 +7806,7 @@ try {
   await sleep(1500);
   const v194Groups = JSON.parse(
     plain(
-      js("(() => { const groups = [...document.querySelectorAll('.song-seg-group')]; const rows = [...document.querySelectorAll('.song-seg-item')]; return JSON.stringify({ groups: groups.length, rows: rows.length, titles: groups.map((node) => node.querySelector('.song-seg-song')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''), first: groups[0]?.querySelector('.song-seg-row')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', pace: groups[0]?.querySelector('.song-seg-pace')?.textContent?.trim() ?? '' }); })()"),
+      js("(() => { const groups = [...document.querySelectorAll('.song-seg-group')]; const rows = [...document.querySelectorAll('.song-seg-item')]; return JSON.stringify({ groups: groups.length, rows: rows.length, titles: groups.map((node) => node.querySelector('.song-seg-song')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''), first: ((groups[0]?.querySelector('.song-seg-row')?.textContent ?? '') + ' ' + (groups[0]?.querySelector('.song-seg-count')?.textContent ?? '')).replace(/\\s+/g, ' ').trim(), pace: groups[0]?.querySelector('.song-seg-pace')?.textContent?.trim() ?? '' }); })()"),
     ),
   );
   js("(() => { document.querySelector('.song-seg-group .song-seg-drop')?.click(); return 'ok'; })()");
@@ -8274,6 +8274,52 @@ try {
       String(v202Reload.best) + "/" + String(v202Reload.fast) + " · 实心点 " +
       String(v202Stored.lastdots) + " 个 · 没练那行「" + v202Rest.label + "」 → 「" +
       v202Go.head.slice(0, 18) + "」）",
+  );
+
+  // v0.203.0：段行的「N 次」能展开逐次记录 · 最稳那枚圈自己也点得动 · 补一首记一笔
+  js("(() => { const today = new Date().toLocaleDateString('sv-SE'); const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); }; const seed = { 'song-star-run': { bestBpm: 92, sessions: 4, minutes: 12, lastAt: today, title: '小星星 · 整首连弹', wholeRuns: 1, seg: { from: 2, to: 3 }, segHistory: [{ from: 2, to: 3, at: day(0), times: 3 }], steadyHistory: [{ date: day(2), bpm: 76, stdevMs: 12.4, fromBar: 2, toBar: 3 }, { date: day(1), bpm: 84, stdevMs: 9.1, fromBar: 2, toBar: 3 }, { date: day(0), bpm: 92, stdevMs: 7.2, fromBar: 2, toBar: 3 }], days: [{ date: day(0), minutes: 6 }], history: [] } }; localStorage.setItem('guitar.rhythm.v1', JSON.stringify(seed)); localStorage.removeItem('guitar.makeups.v1'); return 'ok'; })()");
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1500);
+  const v203Before = JSON.parse(
+    plain(js("(() => ({ runs: document.querySelectorAll('.song-seg-runs').length, count: document.querySelector('.song-seg-count')?.textContent?.trim() ?? '' }))()")),
+  );
+  js("(() => { document.querySelector('.song-seg-count')?.click(); return 'ok'; })()");
+  await sleep(500);
+  const v203Runs = JSON.parse(
+    plain(js("(() => { const rows = [...document.querySelectorAll('.song-seg-runs .song-seg-run-row')]; return JSON.stringify({ count: rows.length, first: rows[0]?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', expanded: document.querySelector('.song-seg-count')?.getAttribute('aria-expanded') ?? '' }); })()")),
+  );
+  js("(() => { const circle = document.querySelector('circle.song-seg-best'); circle?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return 'ok'; })()");
+  await sleep(500);
+  const v203Best = JSON.parse(
+    plain(js("(() => ({ note: document.querySelector('.song-seg-note')?.textContent?.trim() ?? '' }))()")),
+  );
+  js("(() => { const weeks = [...document.querySelectorAll('.song-seg-week')]; weeks[0]?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { document.querySelector('.song-seg-week-rest .song-seg-rest-go')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v203Makeup = JSON.parse(
+    plain(js("(() => { const items = JSON.parse(localStorage.getItem('guitar.makeups.v1') ?? '[]'); return JSON.stringify({ count: items.length, song: items[0]?.songId ?? '' }); })()")),
+  );
+  await ab(["open", URL + "?r=" + Date.now() + "#stats"]);
+  await sleep(1200);
+  const v203Tag = JSON.parse(
+    plain(js("(() => ({ tag: document.querySelector('.song-seg-makeup')?.textContent?.trim() ?? '' }))()")),
+  );
+  js("(() => { localStorage.removeItem('guitar.makeups.v1'); return 'ok'; })()");
+  log(
+    v203Before.count.includes("3 次") &&
+      v203Before.runs === 0 &&
+      v203Runs.count === 3 &&
+      v203Runs.first.includes("±") &&
+      v203Runs.expanded === "true" &&
+      v203Best.note.includes("第 2–3 小节") &&
+      v203Makeup.count === 1 &&
+      v203Makeup.song.startsWith("song-star") &&
+      v203Tag.tag.includes("这周补了 1 首"),
+    "统计页：「N 次」能展开这一段逐次记录 · 最稳那枚圈点得动 · 补一首记一笔（" +
+      "展开 " + String(v203Runs.count) + " 行 · 首行「" + v203Runs.first.slice(0, 18) + "」 · 录音「" +
+      v203Best.note.slice(0, 16) + "」 · 补一首 " + String(v203Makeup.count) + " 条 · 标记「" +
+      v203Tag.tag + "」）",
   );
 
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);

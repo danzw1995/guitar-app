@@ -7481,6 +7481,7 @@ button.steady-best-tag:hover {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  padding-right: 42px;
 }
 
 /* 「最近一次 12-01」能点（v0.201.0）：直接看热力图里那天练了什么 */
@@ -7509,6 +7510,89 @@ button.steady-best-tag:hover {
   outline: 2px solid var(--text);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* 「N 次」点开这一段逐次记录（v0.203.0）：跟「最近一次」并排，点一次只开一段 */
+.song-seg-count {
+  flex: none;
+  white-space: nowrap;
+  min-height: 40px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.song-seg-count:hover,
+.song-seg-count.on {
+  color: var(--accent);
+}
+
+.song-seg-count:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 逐次记录列表：挂在段行下面单独一块（v0.203.0）——塞进那一行 flex 里会被挤成一条 */
+.song-seg-entry {
+  display: block;
+}
+
+.song-seg-runs {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.song-seg-run-row {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.song-seg-run-row:hover,
+.song-seg-run-row:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.song-seg-run-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* 「这周补了 N 首」（v0.203.0）：标题右端一笔账，不抢段列表的注意力 */
+.song-seg-makeup {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(63, 185, 80, 0.14);
+  color: var(--green);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* 最稳那枚圈也能点（v0.203.0）：对着圈点比按折线猜准 */
+.song-seg-best {
+  cursor: pointer;
 }
 
 /* 这周没练的那几天（v0.201.0）：灰着占位，看得出断了哪几天 */
@@ -7831,7 +7915,7 @@ button.steady-best-tag:hover {
   width: auto;
   min-width: 0;
   min-height: 40px;
-  padding: 8px 46px 8px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel-2);

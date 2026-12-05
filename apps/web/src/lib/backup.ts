@@ -45,6 +45,7 @@ export const BACKUP_KEYS = [
   "guitar.plan.done.v1",
   "guitar.stats.views.v1",
   "guitar.extras.closed.v1",
+  "guitar.makeups.v1",
 ] as const;
 
 export type BackupKey = (typeof BACKUP_KEYS)[number];
@@ -618,6 +619,30 @@ function mergeClosedGroups(a: unknown, b: unknown): Record<string, true> {
   return out;
 }
 
+/**
+ * 「补一首」记录（v0.203.0）：同一天同一首只算一次，两边并起来。
+ * 只留最近 60 条——这跟本机那份的上限一致，多出来的旧记录谁都用不上。
+ */
+function mergeMakeups(a: unknown, b: unknown): { date: string; songId: string }[] {
+  const seen = new Set<string>();
+  const out: { date: string; songId: string }[] = [];
+  for (const source of [a, b]) {
+    if (!Array.isArray(source)) continue;
+    for (const raw of source) {
+      if (!isDict(raw)) continue;
+      const date = raw.date;
+      const songId = raw.songId;
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      if (typeof songId !== "string" || songId.trim() === "") continue;
+      const key = `${date}\u0000${songId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ date, songId });
+    }
+  }
+  return out.sort((left, right) => left.date.localeCompare(right.date)).slice(-60);
+}
+
 /** 纯函数：把导入的备份合进当前的，返回合并后的备份与摘要。 */
 export function mergeBackup(
   current: BackupFile,
@@ -698,6 +723,10 @@ export function mergeBackup(
   const closed = mergeClosedGroups(a["guitar.extras.closed.v1"], b["guitar.extras.closed.v1"]);
   if (Object.keys(closed).length) data["guitar.extras.closed.v1"] = closed;
   else delete data["guitar.extras.closed.v1"];
+
+  const makeups = mergeMakeups(a["guitar.makeups.v1"], b["guitar.makeups.v1"]);
+  if (makeups.length) data["guitar.makeups.v1"] = makeups;
+  else delete data["guitar.makeups.v1"];
 
   for (const key of ["guitar.settings.v1", "guitar.audio.v1", "guitar.onboarded.v1"] as const) {
     if (b[key] !== undefined) data[key] = b[key];

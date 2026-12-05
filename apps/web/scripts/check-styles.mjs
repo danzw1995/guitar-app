@@ -1996,7 +1996,8 @@ expect(
       Number.parseInt(drop.get("width") || "0", 10) >= 40 &&
       Number.parseInt(drop.get("height") || "0", 10) >= 40 &&
       (item.get("position") || "") === "relative" &&
-      (row.get("padding") || "").includes("46px")
+      // v0.203.0 起让位交给整行：折线在行末，靠 item 的 padding-right 给「×」留一列
+      (item.get("padding-right") || "").includes("42px")
     );
   })(),
 );
@@ -2121,6 +2122,27 @@ expect(
       (go.get("cursor") || "") === "pointer" &&
       (icon.get("color") || "") === "var(--accent)" &&
       (dot.get("fill") || "") === "var(--accent)"
+    );
+  })(),
+);
+
+expect(
+  "「N 次」能展开逐次记录、每行够高、最稳那枚圈有手型 (v0.203.0)",
+  (() => {
+    const count = anyDecls(".song-seg-count");
+    const entry = anyDecls(".song-seg-entry");
+    const runs = anyDecls(".song-seg-runs");
+    const row = anyDecls(".song-seg-run-row");
+    const best = anyDecls(".song-seg-best");
+    const tag = anyDecls(".song-seg-makeup");
+    return (
+      Number.parseInt(count.get("min-height") || "0", 10) >= 40 &&
+      (count.get("cursor") || "") === "pointer" &&
+      (entry.get("display") || "") === "block" &&
+      (runs.get("display") || "") === "grid" &&
+      Number.parseInt(row.get("min-height") || "0", 10) >= 40 &&
+      (best.get("cursor") || "") === "pointer" &&
+      Number.parseFloat(tag.get("font-size") || "99") <= 11
     );
   })(),
 );

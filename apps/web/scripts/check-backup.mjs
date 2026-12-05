@@ -516,6 +516,51 @@ test("合并「划掉的段」与「每天练多久」：划掉的取并集、�
   );
 });
 
+test("合并「补一首」记录：同一天同一首只算一次，两边并起来，最多留 60 条（v0.203.0）", () => {
+  const mine = [
+    { date: "2026-11-20", songId: "song-star" },
+    { date: "2026-11-21", songId: "song-joy" },
+  ];
+  const theirs = [
+    { date: "2026-11-20", songId: "song-star" },
+    { date: "2026-11-22", songId: "song-tiger" },
+    { date: "", songId: "song-star" },
+    { date: "2026-11-23", songId: "  " },
+    { date: "2026-11-24", songId: "song-joy" },
+  ];
+  const made = mergeBackup({ ...empty(), data: { "guitar.makeups.v1": mine } }, {
+    ...empty(),
+    data: { "guitar.makeups.v1": theirs },
+  }).next.data["guitar.makeups.v1"];
+  assert.deepEqual(
+    made,
+    [
+      { date: "2026-11-20", songId: "song-star" },
+      { date: "2026-11-21", songId: "song-joy" },
+      { date: "2026-11-22", songId: "song-tiger" },
+      { date: "2026-11-24", songId: "song-joy" },
+    ],
+    "同一天同一首只留一条；坏日期和空曲目丢掉；按日期排",
+  );
+
+  const many = Array.from({ length: 70 }, (_, index) => ({
+    date: `2026-${String(1 + Math.floor(index / 28)).padStart(2, "0")}-${String((index % 28) + 1).padStart(2, "0")}`,
+    songId: "song-star",
+  }));
+  const capped = mergeBackup({ ...empty(), data: { "guitar.makeups.v1": many } }, {
+    ...empty(),
+    data: {},
+  }).next.data["guitar.makeups.v1"];
+  assert.equal(capped.length, 60, "最多留最近 60 条");
+  assert.equal(
+    mergeBackup({ ...empty(), data: {} }, { ...empty(), data: { "guitar.makeups.v1": [] } }).next.data[
+      "guitar.makeups.v1"
+    ],
+    undefined,
+    "两边都没有就别留一把空键",
+  );
+});
+
 test("合并稳度曲线：同一天取更稳的那个，连它「只弹 2–3 小节」的区间一起带过来", () => {
   const merged = mergeBackup(
     {

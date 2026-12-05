@@ -41,6 +41,7 @@ import {
   type DroppedSegment,
 } from "../lib/segments";
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
+import { addMakeup, loadMakeups, makeupsBetween } from "../lib/makeup";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
 import { goTo, parseHash } from "../lib/nav";
@@ -455,6 +456,12 @@ export default function Stats() {
    * v0.195.0：每组写「这周练了多久」，每段给一条逐次速度的小折线。
    */
   const weekStart = addDays(today, -6);
+  // 这周补了几首（v0.203.0）：从「没练的那天」点进去练整首，记的是一笔账，不算练习分钟
+  const [makeupBump, setMakeupBump] = useState(0);
+  const makeupCount = useMemo(
+    () => makeupsBetween(loadMakeups(), weekStart, today),
+    [makeupBump, weekStart, today],
+  );
   const songSegGroups = songRows
     .map((row) => {
       const rows = [...row.segHistory]
@@ -483,6 +490,11 @@ export default function Stats() {
                       : best,
                   null,
                 ),
+            // 这一段逐次的判稳记录（v0.203.0）：点「N 次」列出来，看是哪几天、多稳
+            runs: row.runSteady
+              .filter((item) => item.fromBar === seg.from && item.toBar === seg.to)
+              .slice()
+              .sort((a, b) => a.date.localeCompare(b.date)),
           };
         });
       const total = row.segHistory.reduce((sum, seg) => sum + (seg.times ?? 1), 0);
@@ -543,6 +555,8 @@ export default function Stats() {
     // 记住上次选的那种（v0.202.0）：每次进来都要重挑就太烦了
     () => loadSettings().segMark,
   );
+  /** 点开哪一段的逐次记录（v0.203.0）：一次只开一段，不然行之间全是列表。 */
+  const [openRuns, setOpenRuns] = useState<string | null>(null);
   /** 切图例并写回设置（v0.202.0）：再点一次同一枚就回到两个都画。 */
   const toggleMark = (which: "best" | "fast"): void => {
     const next: "both" | "best" | "fast" = markFilter === which ? "both" : which;
@@ -2077,6 +2091,11 @@ export default function Stats() {
               <h3 className="stat-sub">
                 最常练的小段
                 <span className="stat-sub-note">按曲目分开、按次数排；点一段就圈回去（v0.194.0）</span>
+                {makeupCount > 0 && (
+                  <span className="song-seg-makeup" data-seg-makeup="">
+                    这周补了 {makeupCount} 首
+                  </span>
+                )}
               </h3>
               <div className="song-seg-groups" data-song-segs="">
                 {songSegGroups.map((group) => (
@@ -2120,7 +2139,12 @@ export default function Stats() {
                                   className="song-seg-rest-go"
                                   title={`${group.song.title} 那天没练：现在补一首整首连弹`}
                                   aria-label={`${group.song.title} 那天没练：现在补一首整首连弹`}
-                                  onClick={() => goTo("songs", undefined, { run: group.song.id })}
+                                  onClick={() => {
+                                    // 记一笔「这周补了几首」（v0.203.0）：只记日期与曲目，不记快慢
+                                    addMakeup(group.song.id, today);
+                                    setMakeupBump((value) => value + 1);
+                                    goTo("songs", undefined, { run: group.song.id });
+                                  }}
                                 >
                                   <span>{item.date.slice(5)} · 没练</span>
                                   <span className="song-seg-rest-icon" aria-hidden="true">
@@ -2230,9 +2254,10 @@ export default function Stats() {
                         const lastRun = series[series.length - 1];
                         return (
                           <li
-                            className="song-seg-item"
+                            className="song-seg-entry"
                             key={`${group.song.id}-${item.seg.from}-${item.seg.to}`}
                           >
+                            <div className="song-seg-item">
                             <button
                               type="button"
                               className={`song-seg-row${justRestored === `${group.song.id}-${item.seg.from}-${item.seg.to}` ? " just-restored" : ""}`}
@@ -2246,7 +2271,6 @@ export default function Stats() {
                               }
                             >
                               <span>第 {range} 小节</span>
-                              <span className="muted">{item.seg.times ?? 1} 次</span>
                               {justRestored === `${group.song.id}-${item.seg.from}-${item.seg.to}` && (
                                 <span className="song-seg-just">刚恢复</span>
                               )}
@@ -2262,6 +2286,22 @@ export default function Stats() {
                                         : "（跟上次一样快）"}
                                 </span>
                               )}
+                            </button>
+                            {/* 这一段一共练过几次（v0.203.0）：点一下列出每次是哪天、多稳 */}
+                            <button
+                              type="button"
+                              className={`song-seg-count${openRuns === `${group.song.id}-${item.seg.from}-${item.seg.to}` ? " on" : ""}`}
+                              aria-expanded={openRuns === `${group.song.id}-${item.seg.from}-${item.seg.to}`}
+                              title={`看这 ${item.seg.times ?? 1} 次都是哪几天`}
+                              onClick={() =>
+                                setOpenRuns((current) =>
+                                  current === `${group.song.id}-${item.seg.from}-${item.seg.to}`
+                                    ? null
+                                    : `${group.song.id}-${item.seg.from}-${item.seg.to}`,
+                                )
+                              }
+                            >
+                              {item.seg.times ?? 1} 次
                             </button>
                             {/* 点这一小段最近练的那天（v0.201.0）：直接看热力图里那天练了什么 */}
                             <button
@@ -2301,7 +2341,15 @@ export default function Stats() {
                                     cx={bestSpot.x}
                                     cy={bestSpot.y}
                                     r={2.8}
-                                  />
+                                    // 最稳那枚圈自己也点得动（v0.203.0）：点折线是按最近点猜，
+                                    // 圈常常跟按下的位置差半格，对着圈点才准
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      playSegmentRun(group.song.title, range, series, bestIndex);
+                                    }}
+                                  >
+                                    <title>点一下听最稳的那一遍</title>
+                                  </circle>
                                 )}
                                 {fastSpot !== undefined && fastShow && (
                                   <rect
@@ -2335,6 +2383,28 @@ export default function Stats() {
                             >
                               ×
                             </button>
+                            </div>
+                            {/* 逐次记录（v0.203.0）：点「N 次」展开，每次一行，点一行看那天练了什么 */}
+                            {openRuns === `${group.song.id}-${item.seg.from}-${item.seg.to}` && (
+                              <ul className="song-seg-runs" data-seg-runs="">
+                                {item.runs.length === 0 && (
+                                  <li className="muted">这一段还没单独记过判稳。</li>
+                                )}
+                                {item.runs.map((run) => (
+                                  <li key={run.date}>
+                                    <button
+                                      type="button"
+                                      className="song-seg-run-row"
+                                      title="点一下看那天练了什么"
+                                      onClick={() => openDay(run.date)}
+                                    >
+                                      {run.date.slice(5)} · {run.bpm} BPM · ±
+                                      {Math.round(run.stdevMs)} 毫秒
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
                           </li>
                         );
                       })}
