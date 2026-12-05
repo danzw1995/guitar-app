@@ -68,10 +68,21 @@ export function addMakeup(songId: string, date: string): Makeup[] {
 
 /** 那次走完了：把同一天同一首标上 done（v0.204.0）。 */
 export function markMakeupDone(songId: string, date: string): Makeup[] {
+  return setMakeupDone(songId, date, true);
+}
+
+/**
+ * 打勾/撤回（v0.210.0）：打错了勾要能退回去，不然这条账就永远是「走完了」。
+ * 只改 done，不动日期与曲目；那天那首不在账上时原样返回。
+ */
+export function setMakeupDone(songId: string, date: string, done: boolean): Makeup[] {
   const items = loadMakeups();
   const index = items.findIndex((item) => item.date === date && item.songId === songId);
   if (index < 0) return items;
-  items[index] = { ...items[index], done: true };
+  const next: Makeup = { ...items[index] };
+  if (done) next.done = true;
+  else delete next.done;
+  items[index] = next;
   return persist(items);
 }
 

@@ -41,7 +41,7 @@ import {
   type DroppedSegment,
 } from "../lib/segments";
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
-import { addMakeup, loadMakeups, makeupsBetween } from "../lib/makeup";
+import { addMakeup, loadMakeups, makeupsBetween, setMakeupDone } from "../lib/makeup";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
 import { goTo, parseHash } from "../lib/nav";
@@ -654,6 +654,50 @@ export default function Stats() {
       setSegAudioNote(
         `「${title} 第 ${range} 小节 · ${point.date.slice(5)}」那一遍的录音放不出来——浏览器没让放。`,
       );
+    });
+  };
+
+  /**
+   * 只听这一拍（v0.210.0）：从那一遍的录音里截一小段——前 0.25 秒起，
+   * 放一拍多一点。没有录音就直说，别给人一个没声音的按钮。
+   */
+  const playBeatAudio = (title: string, date: string, bpm: number, beatIndex: number): void => {
+    const token = segAudioToken.current + 1;
+    segAudioToken.current = token;
+    const run = loadRuns().find((item) => item.date === date && Math.round(item.bpm) === bpm);
+    segAudioRef.current?.pause();
+    segAudioRef.current = null;
+    const where = `「${title} · ${date.slice(5)}」`;
+    if (run?.audio === undefined) {
+      setSegAudioNote(`${where}那一遍没存录音——判稳时在面板里勾上「录下来」才有。`);
+      return;
+    }
+    const audio = new Audio(run.audio);
+    segAudioRef.current = audio;
+    const beatSeconds = 60 / Math.max(40, bpm);
+    const start = Math.max(0, beatIndex * beatSeconds - 0.25);
+    const stop = window.setTimeout(() => {
+      audio.pause();
+      if (segAudioToken.current === token) setSegAudioNote(null);
+    }, Math.round((beatSeconds + 0.5) * 1000));
+    audio.onended = () => {
+      window.clearTimeout(stop);
+      if (segAudioToken.current === token) setSegAudioNote(null);
+    };
+    const seek = (): void => {
+      try {
+        audio.currentTime = start;
+      } catch {
+        // 元数据还没到时设不了 currentTime：下面的 play 会从头放，不影响判稳数字
+      }
+    };
+    if (audio.readyState >= 1) seek();
+    else audio.addEventListener("loadedmetadata", seek, { once: true });
+    setSegAudioNote(`${where}正在放第 ${beatIndex + 1} 拍。`);
+    void audio.play().catch(() => {
+      window.clearTimeout(stop);
+      if (segAudioToken.current !== token) return;
+      setSegAudioNote(`${where}的录音放不出来——浏览器没让放。`);
     });
   };
 
@@ -2220,13 +2264,25 @@ export default function Stats() {
                     };
                     return (
                       <li key={`${item.date}-${item.songId}`} className="song-seg-makeup-row">
-                        {/* 走完的打个勾（v0.209.0）：清单里一眼看出哪笔账结了 */}
-                        <span
+                        {/* 走完的打个勾（v0.209.0）：清单里一眼看出哪笔账结了；
+                            v0.210.0 起有勾的也能点——打错了勾退回去，不用等下次练 */}
+                        <button
+                          type="button"
                           className={`song-seg-makeup-check${item.done === true ? " on" : ""}`}
-                          aria-hidden="true"
+                          aria-pressed={item.done === true}
+                          aria-label={
+                            item.done === true
+                              ? `撤回「${song?.title ?? item.songId} ${item.date.slice(5)}」的走完标记`
+                              : `把「${song?.title ?? item.songId} ${item.date.slice(5)}」标成走完`
+                          }
+                          title={item.done === true ? "点一下撤回这个勾" : "点一下标成走完"}
+                          onClick={() => {
+                            setMakeupDone(item.songId, item.date, item.done !== true);
+                            setMakeupBump((value) => value + 1);
+                          }}
                         >
                           {item.done === true ? "✓" : ""}
-                        </span>
+                        </button>
                         <span className="song-seg-makeup-date">{item.date.slice(5)}</span>
                         {/* 曲名本身也是入口（v0.206.0）：想再练这首，不必绕到「接着补」 */}
                         {song === undefined ? (
@@ -2658,22 +2714,41 @@ export default function Stats() {
                                             );
                                           }
                                           return (
-                                            <ul className="song-seg-beat-list">
+                                            <>
+                                              {/* 一句提示（v0.210.0）：药丸本身不像按钮，写清楚能点 */}
+                                              <p className="song-seg-beat-hint">
+                                                点一拍，只听那一拍（这一遍没存录音就没声）。
+                                              </p>
+                                              <ul className="song-seg-beat-list">
                                               {offsets.map((offset, beatIndex) => (
-                                                <li
-                                                  key={beatIndex}
-                                                  className={`song-seg-beat${offset < 0 ? " early" : offset > 0 ? " late" : ""}`}
-                                                >
-                                                  第 {beatIndex + 1} 拍
-                                                  {offset < 0
-                                                    ? ` 抢 ${Math.abs(offset)}`
-                                                    : offset > 0
-                                                      ? ` 拖 ${offset}`
-                                                      : " 准"}
-                                                  <span className="song-seg-beat-ms">毫秒</span>
+                                                <li key={beatIndex}>
+                                                  {/* 点一拍只听这一拍（v0.210.0）：整遍听太吵，先找最偏的那下 */}
+                                                  <button
+                                                    type="button"
+                                                    className={`song-seg-beat${offset < 0 ? " early" : offset > 0 ? " late" : ""}`}
+                                                    title={`听第 ${beatIndex + 1} 拍（${run.date.slice(5)} · ${run.bpm} BPM）`}
+                                                    aria-label={`听第 ${beatIndex + 1} 拍，${offset < 0 ? `抢 ${Math.abs(offset)}` : offset > 0 ? `拖 ${offset}` : "准"}毫秒`}
+                                                    onClick={() =>
+                                                      playBeatAudio(
+                                                        group.song.title,
+                                                        run.date,
+                                                        run.bpm,
+                                                        beatIndex,
+                                                      )
+                                                    }
+                                                  >
+                                                    第 {beatIndex + 1} 拍
+                                                    {offset < 0
+                                                      ? ` 抢 ${Math.abs(offset)}`
+                                                      : offset > 0
+                                                        ? ` 拖 ${offset}`
+                                                        : " 准"}
+                                                    <span className="song-seg-beat-ms">毫秒</span>
+                                                  </button>
                                                 </li>
                                               ))}
-                                            </ul>
+                                              </ul>
+                                            </>
                                           );
                                         })()}
                                         <button

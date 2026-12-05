@@ -2219,7 +2219,24 @@ expect(
 );
 
 expect(
-  "逐拍一串小药丸、「抢」用强调色、补账勾是 16px 小方块、明细里的补一首够高 (v0.209.0)",
+  "练习页「本周最该补的一天」是一行灰盒子，右边「补一首」够高；逐拍药丸能点 (v0.210.0)",
+  (() => {
+    const gap = anyDecls(".practice-gap");
+    const go = anyDecls(".practice-gap-go");
+    const beat = anyDecls(".song-seg-beat");
+    return (
+      (gap.get("display") || "") === "flex" &&
+      (gap.get("flex-wrap") || "") === "wrap" &&
+      Number.parseInt(gap.get("min-height") || "0", 10) >= 40 &&
+      Number.parseInt(go.get("min-height") || "0", 10) >= 40 &&
+      (beat.get("cursor") || "") === "pointer" &&
+      (beat.get("font") || "").includes("inherit")
+    );
+  })(),
+);
+
+expect(
+  "逐拍一串小药丸、「抢」用强调色、补账勾是 20px 小方块、明细里的补一首够高 (v0.209.0)",
   (() => {
     const beat = anyDecls(".song-seg-beat");
     const early = anyDecls(".song-seg-beat.early");
@@ -2229,7 +2246,7 @@ expect(
       (beat.get("border-radius") || "") !== "" &&
       Number.parseFloat(beat.get("font-size") || "0") <= 11 &&
       (early.get("color") || "").includes("var(--accent)") &&
-      Number.parseFloat(check.get("width") || "0") === 16 &&
+      Number.parseFloat(check.get("width") || "0") === 20 &&
       Number.parseInt(go.get("min-height") || "0", 10) >= 40
     );
   })(),

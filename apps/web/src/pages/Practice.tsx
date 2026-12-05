@@ -5,6 +5,7 @@ import {
   FEELS,
   hardestTally,
   SESSION_MINUTES,
+  SONGS,
   STAGES,
   blockOf,
   buildSession,
@@ -20,6 +21,7 @@ import {
   stageForCompleted,
   stageOf,
   techniquesOf,
+  weekdayIndex,
   weekSummaryOf,
   type DayLog,
   type Drill,
@@ -82,6 +84,10 @@ import Steady from "../components/Steady";
 import { useTone } from "../hooks/useTone";
 import { meterOfTab } from "../lib/meter";
 import { pushSteadyPoint, seedSteady } from "../lib/steady";
+import { addMakeup } from "../lib/makeup";
+
+/** 周的七天名（v0.210.0）：和统计页「本周最该补的一天」用同一套写法 */
+const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 
 /** 秒 → mm:ss。 */
 function clock(totalSeconds: number): string {
@@ -621,6 +627,23 @@ export default function Practice() {
   // 最近一周最卡的那一级：跟练时单练得最多的那处，和统计页同一套归堆（core 的 hardestTally）
   const hardTally = useMemo(() => hardestTally(records, addDays(today, -6)), [records, today]);
 
+  // 本周最该补的一天（v0.210.0）：最早的一个没练的日子；补哪首按练得最多那首来
+  const gapDay = useMemo(() => {
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const date = addDays(today, -offset);
+      if ((log[date]?.minutes ?? 0) <= 0) return date;
+    }
+    return null;
+  }, [log, today]);
+  const gapSong = useMemo(() => {
+    return (
+      [...SONGS].sort(
+        (a, b) =>
+          (records[`${b.id}-run`]?.sessions ?? 0) - (records[`${a.id}-run`]?.sessions ?? 0),
+      )[0] ?? null
+    );
+  }, [records, today]);
+
   const day: DayLog | undefined = log[today];
   const done = new Set(day?.done ?? []);
   const goal = day?.goal ?? "";
@@ -843,6 +866,28 @@ export default function Practice() {
             看统计 →
           </span>
         </button>
+      )}
+
+      {/* 本周最该补的一天（v0.210.0）：和统计页那条同一个口径——最早的空白天。
+          想补就去补一首整首连弹，账记在 `guitar.makeups.v1` 上 */}
+      {gapDay !== null && gapSong !== null && (
+        <div className="practice-gap" data-practice-gap="">
+          <span>
+            本周最该补的一天：<b>{gapDay.slice(5)}</b>{" "}
+            {WEEKDAYS[weekdayIndex(gapDay)]}
+          </span>
+          <button
+            type="button"
+            className="btn-quiet practice-gap-go"
+            title={`补一首「${gapSong.title}」整首连弹`}
+            onClick={() => {
+              addMakeup(gapSong.id, gapDay);
+              goTo("songs", undefined, { run: gapSong.id });
+            }}
+          >
+            补一首
+          </button>
+        </div>
       )}
 
       {follow && (

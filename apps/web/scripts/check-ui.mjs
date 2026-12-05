@@ -8651,6 +8651,123 @@ try {
       String(v209EmptyGo.makeups) + " 条）",
   );
 
+  // v0.210.0：逐拍只听一拍、补账勾能撤回、练习页顶部「本周最该补的一天」
+  const d50 = (offset) => {
+    const date = new Date();
+    date.setDate(date.getDate() - offset);
+    return date.toLocaleDateString("sv-SE");
+  };
+  const seed50 = {
+    rhythm: {
+      "song-star-run": {
+        bestBpm: 92,
+        sessions: 3,
+        minutes: 8,
+        lastAt: d50(0),
+        title: "小星星 · 整首连弹",
+        wholeRuns: 1,
+        seg: { from: 2, to: 3 },
+        segHistory: [{ from: 2, to: 3, at: d50(0), times: 2 }],
+        steadyHistory: [
+          { date: d50(3), bpm: 92, stdevMs: 11, fromBar: 2, toBar: 3 },
+          { date: d50(2), bpm: 84, stdevMs: 10, fromBar: 2, toBar: 3 },
+          { date: d50(0), bpm: 88, stdevMs: 8, fromBar: 2, toBar: 3 },
+        ],
+      },
+    },
+    makeups: [{ date: d50(1), songId: "song-joy", done: true }],
+    steady: [
+      { id: "seed-210", date: d50(2), bpm: 84, stdevMs: 10, hits: 4, bars: 2, offsets: [-9, 14, -2, 5] },
+    ],
+  };
+  js(
+    "(() => { sessionStorage.setItem('chk50.rhythm', localStorage.getItem('guitar.rhythm.v1') ?? ''); sessionStorage.setItem('chk50.makeups', localStorage.getItem('guitar.makeups.v1') ?? ''); sessionStorage.setItem('chk50.steady', localStorage.getItem('guitar.steady.v1') ?? ''); return 'ok'; })()",
+  );
+  await js(
+    "(() => { localStorage.setItem('guitar.rhythm.v1', " +
+      JSON.stringify(JSON.stringify(seed50.rhythm)) +
+      "); localStorage.setItem('guitar.makeups.v1', " +
+      JSON.stringify(JSON.stringify(seed50.makeups)) +
+      "); localStorage.setItem('guitar.steady.v1', " +
+      JSON.stringify(JSON.stringify(seed50.steady)) +
+      "); return 'ok'; })()",
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  js("(() => { document.querySelector('.song-seg-count')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { document.querySelector('.song-seg-run-slow-btn')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v210Before = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ beats: document.querySelectorAll('.song-seg-beat').length, makeups: JSON.parse(localStorage.getItem('guitar.makeups.v1') ?? '[]').length }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelectorAll('.song-seg-beat')[1]?.click(); return 'ok'; })()");
+  await sleep(500);
+  const v210Beat = JSON.parse(
+    plain(js("(() => JSON.stringify({ note: document.querySelector('.song-seg-note')?.textContent ?? '' }))()")),
+  );
+  js("(() => { document.querySelector('.song-seg-makeup')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v210Check = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ pressed: document.querySelector('.song-seg-makeup-check')?.getAttribute('aria-pressed'), mark: (document.querySelector('.song-seg-makeup-check')?.textContent ?? '').trim() }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-makeup-check')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v210Uncheck = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ pressed: document.querySelector('.song-seg-makeup-check')?.getAttribute('aria-pressed'), done: (JSON.parse(localStorage.getItem('guitar.makeups.v1') ?? '[]')[0] ?? {}).done ?? null }))()",
+      ),
+    ),
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#practice`]);
+  await sleep(1000);
+  const v210Gap = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ text: document.querySelector('[data-practice-gap]')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '', go: Boolean(document.querySelector('.practice-gap-go')) }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.practice-gap-go')?.click(); return 'ok'; })()");
+  await sleep(1000);
+  const v210GapGo = JSON.parse(
+    plain(
+      js(
+        "(() => JSON.stringify({ hash: location.hash, makeups: JSON.parse(localStorage.getItem('guitar.makeups.v1') ?? '[]').length }))()",
+      ),
+    ),
+  );
+  js(
+    "(() => { localStorage.setItem('guitar.rhythm.v1', sessionStorage.getItem('chk50.rhythm') ?? 'null'); localStorage.setItem('guitar.makeups.v1', sessionStorage.getItem('chk50.makeups') ?? 'null'); localStorage.setItem('guitar.steady.v1', sessionStorage.getItem('chk50.steady') ?? 'null'); return 'ok'; })()",
+  );
+
+  await log(
+    v210Before.beats === 4 &&
+      (v210Beat.note.includes("没存录音") || v210Beat.note.includes("正在放第 2 拍")) &&
+      v210Check.pressed === "true" &&
+      v210Check.mark === "✓" &&
+      v210Uncheck.pressed === "false" &&
+      v210Uncheck.done === null &&
+      v210Gap.go &&
+      v210Gap.text.includes("本周最该补的一天") &&
+      v210GapGo.hash.startsWith("#songs") &&
+      v210GapGo.makeups > v210Before.makeups,
+    "统计页：点一拍只听一拍 · 补账勾能撤回 · 练习页顶部有「本周最该补的一天」（" +
+      "逐拍 " + String(v210Before.beats) + " 条 · 提示「" + v210Beat.note.slice(0, 16) +
+      "」 · 勾 " + String(v210Check.mark) + "→" + String(v210Uncheck.pressed) +
+      " · 练习页「" + v210Gap.text.slice(0, 22) + "」 → " + v210GapGo.hash + " · 补账 " +
+      String(v210GapGo.makeups) + " 条）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

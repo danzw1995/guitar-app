@@ -1321,6 +1321,35 @@ button.steady-best-tag:hover {
 .practice-hardest:focus-visible .practice-hardest-go {
   color: var(--text);
 }
+
+/* 本周最该补的一天（v0.210.0）：一行灰盒子，右边一枚「补一首」 */
+.practice-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.practice-gap b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.practice-gap-go {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 0 8px;
+  color: var(--accent);
+  font-size: 12px;
+}
 @media (max-width: 720px) {
   .curve-list li {
     grid-template-columns: 1fr auto;
@@ -7645,13 +7674,33 @@ button.steady-best-tag:hover {
   list-style: none;
 }
 
+/* 一句提示（v0.210.0）：药丸像标签不像按钮，写一句「点一拍只听那一拍」 */
+.song-seg-beat-hint {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .song-seg-beat {
   padding: 1px 6px;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: rgba(139, 148, 158, 0.14);
   color: var(--muted);
+  font: inherit;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.song-seg-beat:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.song-seg-beat:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
 }
 
 .song-seg-beat.early {
@@ -7676,13 +7725,22 @@ button.steady-best-tag:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   border-radius: 4px;
   border: 1px solid var(--line);
+  background: none;
   color: var(--green);
+  font: inherit;
   font-size: 11px;
   line-height: 1;
+  cursor: pointer;
+}
+
+.song-seg-makeup-check:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
 }
 
 .song-seg-makeup-check.on {
