@@ -5088,6 +5088,12 @@ button.steady-best-tag:hover {
 .heat-cell.on {
   box-shadow: 0 0 0 1.5px var(--accent);
 }
+/* 从「这周」或逐次记录里跳过来时，那一格要看得出来（v0.205.0）：只滚过去不够，
+   一屏格子长得都差不多 */
+.heat-cell[aria-current="date"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .heat-cell:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 1px;
@@ -7609,6 +7615,17 @@ button.steady-best-tag:hover {
 .song-seg-run-day:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 1px;
+}
+
+/* 这一遍比上一遍快 / 慢（v0.205.0）：贴在日期行末，不在文字里混着读 */
+.song-seg-run-delta {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.song-seg-run-delta.up {
+  color: var(--accent);
 }
 
 /* 「这周补了 N 首」（v0.203.0）：标题右端一笔账，不抢段列表的注意力 */

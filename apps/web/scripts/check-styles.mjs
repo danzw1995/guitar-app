@@ -2170,6 +2170,21 @@ expect(
   })(),
 );
 
+expect(
+  "逐次记录写「快 / 慢」是小字、快了用强调色；从别处跳过来的热力图格子有一圈框 (v0.205.0)",
+  (() => {
+    const delta = anyDecls(".song-seg-run-delta");
+    const up = anyDecls(".song-seg-run-delta.up");
+    const cell = anyDecls('.heat-cell[aria-current="date"]');
+    return (
+      Number.parseFloat(delta.get("font-size") || "99") <= 11 &&
+      (up.get("color") || "").includes("var(--accent)") &&
+      (cell.get("outline") || "").includes("solid") &&
+      Number.parseInt(cell.get("outline-offset") || "0", 10) >= 1
+    );
+  })(),
+);
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  console.log(`失败：${failures.join("、")}`);
   process.exit(1);
 }

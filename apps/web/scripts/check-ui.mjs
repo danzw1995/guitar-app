@@ -8375,6 +8375,66 @@ try {
       v204Run.speed + " BPM 圈 " + v204Run.loopFrom + "–" + v204Run.loopTo + "）",
   );
 
+  // 18ar：补的账写「走完几首」；逐次记录标快慢；点「那天」热力图那一格有框（v0.205.0）
+  js(
+    "(() => { const today = new Date().toLocaleDateString('sv-SE'); const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); }; localStorage.setItem('guitar.rhythm.v1', JSON.stringify({ 'song-star-run': { bestBpm: 92, sessions: 3, minutes: 9, lastAt: today, title: '小星星 · 整首连弹', wholeRuns: 1, seg: { from: 2, to: 3 }, segHistory: [{ from: 2, to: 3, at: today, times: 3 }], steadyHistory: [{ date: day(2), bpm: 76, stdevMs: 12, fromBar: 2, toBar: 3 }, { date: day(1), bpm: 84, stdevMs: 9, fromBar: 2, toBar: 3 }, { date: today, bpm: 92, stdevMs: 7, fromBar: 2, toBar: 3 }] } })); localStorage.setItem('guitar.makeups.v1', JSON.stringify([{ date: day(2), songId: 'song-joy', done: true }, { date: day(1), songId: 'song-star' }])); return 'ok'; })()",
+  );
+  await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+  await sleep(1200);
+  const v205Tag = JSON.parse(
+    plain(
+      js(
+        "(() => ({ tag: document.querySelector('.song-seg-makeup')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '' }))()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-count')?.click(); return 'ok'; })()");
+  await sleep(400);
+  const v205Runs = JSON.parse(
+    plain(
+      js(
+        "(() => { const rows = [...document.querySelectorAll('.song-seg-runs .song-seg-run-row')]; return JSON.stringify({ texts: rows.map((row) => row.textContent.replace(/\\s+/g, ' ').trim()) }); })()",
+      ),
+    ),
+  );
+  js("(() => { const days = [...document.querySelectorAll('.song-seg-run-day')]; days[days.length - 1]?.click(); return 'ok'; })()");
+  await sleep(500);
+  const v205Pick = JSON.parse(
+    plain(
+      js(
+        "(() => { const cell = document.querySelector(\".heat-cell[aria-current='date']\"); return JSON.stringify({ cell: cell?.getAttribute('aria-label') ?? '', detail: document.querySelector('#heat-detail') !== null }); })()",
+      ),
+    ),
+  );
+  js("(() => { document.querySelector('.song-seg-makeup')?.click(); return 'ok'; })()");
+  await sleep(400);
+  js("(() => { document.querySelector('.song-seg-makeup-go')?.click(); return 'ok'; })()");
+  await sleep(1200);
+  const v205Go = JSON.parse(
+    plain(
+      js(
+        "(() => { const items = JSON.parse(localStorage.getItem('guitar.makeups.v1') ?? '[]'); const today = new Date().toLocaleDateString('sv-SE'); return JSON.stringify({ count: items.length, todayStar: items.some((item) => item.date === today && item.songId === 'song-star'), hash: location.hash }); })()",
+      ),
+    ),
+  );
+  js("(() => { localStorage.removeItem('guitar.makeups.v1'); return 'ok'; })()");
+  log(
+    v205Tag.tag.includes("走完 1") &&
+      v205Runs.texts.length === 3 &&
+      !v205Runs.texts[0].includes("快") &&
+      v205Runs.texts[1].includes("快 8") &&
+      v205Runs.texts[2].includes("快 8") &&
+      v205Pick.cell !== "" &&
+      v205Pick.detail === true &&
+      v205Go.count >= 3 &&
+      v205Go.todayStar === true &&
+      v205Go.hash.startsWith("#songs"),
+    "统计页：补账写「走完几首」· 逐次记录标快慢 · 点「那天」热力图那格有框 · 接着补也记一笔（" +
+      "账「" + v205Tag.tag + "」 · 逐次「" + String(v205Runs.texts.length) + " 行/" +
+      (v205Runs.texts[2] || "").slice(0, 20) + "」 · 高亮「" + v205Pick.cell + "」 · 补账 " +
+      String(v205Go.count) + " 条）",
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

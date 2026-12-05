@@ -466,6 +466,7 @@ export default function Stats() {
   );
   const makeupCount = weekMakeups.length;
   const makeupLeft = weekMakeups.filter((item) => item.done !== true).length;
+  const makeupDone = makeupCount - makeupLeft;
   const songSegGroups = songRows
     .map((row) => {
       const rows = [...row.segHistory]
@@ -1764,6 +1765,7 @@ export default function Stats() {
                     tabIndex={cell.future || index !== activeIndex ? -1 : 0}
                     disabled={cell.future}
                     aria-pressed={on}
+                    aria-current={on ? "date" : undefined}
                     aria-label={`${cell.date}，${cell.minutes > 0 ? `${cell.minutes} 分钟` : "没练"}`}
                     className={`heat-cell lv${cell.level}${cell.future ? " future" : ""}${on ? " on" : ""}`}
                     onClick={() => {
@@ -2104,7 +2106,9 @@ export default function Stats() {
                     title={makeupLeft > 0 ? `${makeupLeft} 首还没走完，点开看` : "点开看补的是哪几首"}
                     onClick={() => setOpenMakeups((value) => !value)}
                   >
-                    这周补了 {makeupCount} 首{makeupLeft > 0 ? ` · ${makeupLeft} 首没走完` : ""}
+                    这周补了 {makeupCount} 首
+                    {makeupDone > 0 ? ` · 走完 ${makeupDone}` : ""}
+                    {makeupLeft > 0 ? ` · ${makeupLeft} 首没走完` : ""}
                   </button>
                 )}
               </h3>
@@ -2123,7 +2127,13 @@ export default function Stats() {
                             type="button"
                             className="song-seg-makeup-go"
                             title={`接着补：${song.title} 整首连弹`}
-                            onClick={() => goTo("songs", undefined, { run: song.id })}
+                            onClick={() => {
+                              // 「接着补」也记一笔（v0.205.0）：今天这次算今天的账，不然一周下来
+                              // 只看见「补了 1 首」，看不出反复补过几次
+                              addMakeup(song.id, today);
+                              setMakeupBump((value) => value + 1);
+                              goTo("songs", undefined, { run: song.id });
+                            }}
                           >
                             接着补
                           </button>
@@ -2426,7 +2436,13 @@ export default function Stats() {
                                 {item.runs.length === 0 && (
                                   <li className="muted">这一段还没单独记过判稳。</li>
                                 )}
-                                {item.runs.map((run) => (
+                                {item.runs.map((run, runIndex) => {
+                                  const previousRun = item.runs[runIndex - 1];
+                                  // 跟上一遍比速度（v0.205.0）：这一列本来就是按时间排的，
+                                  // 相邻两条一减就知道是快了还是掉了
+                                  const deltaBpm =
+                                    previousRun === undefined ? null : run.bpm - previousRun.bpm;
+                                  return (
                                   <li key={run.date} className="song-seg-run-item">
                                     {/* 点一次直接按那天的速度与区间开练（v0.204.0）：记录都在这儿了，
                                         不必再回曲目页选段、改速度 */}
@@ -2445,6 +2461,16 @@ export default function Stats() {
                                     >
                                       {run.date.slice(5)} · {run.bpm} BPM · ±
                                       {Math.round(run.stdevMs)} 毫秒
+                                      {deltaBpm !== null && deltaBpm !== 0 && (
+                                        <span
+                                          className={`song-seg-run-delta${deltaBpm > 0 ? " up" : " down"}`}
+                                        >
+                                          {deltaBpm > 0 ? `快 ${deltaBpm}` : `慢 ${Math.abs(deltaBpm)}`}
+                                        </span>
+                                      )}
+                                      {deltaBpm === 0 && (
+                                        <span className="song-seg-run-delta">持平</span>
+                                      )}
                                     </button>
                                     {/* 想看那天练了什么：日期单独一枚小按钮，不用挤在整行里 */}
                                     <button
@@ -2457,7 +2483,8 @@ export default function Stats() {
                                       那天
                                     </button>
                                   </li>
-                                ))}
+                                  );
+                                })}
                               </ul>
                             )}
                           </li>
