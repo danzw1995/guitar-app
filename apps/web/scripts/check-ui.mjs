@@ -9299,6 +9299,159 @@ try {
     );
   }
 
+    // 18bc) v0.216.0：跟练里有容差比例条；「调过 N 拍」点开看改哪几拍；整套挪能填毫秒
+  {
+    await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+    await sleep(800);
+    await js(`(() => {
+      const rate = 8000;
+      const samples = rate * 2;
+      const buffer = new ArrayBuffer(44 + samples * 2);
+      const view = new DataView(buffer);
+      const ascii = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+      ascii(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); ascii(8, "WAVEfmt ");
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true); ascii(36, "data"); view.setUint32(40, samples * 2, true);
+      for (let i = 0; i < samples; i += 1) {
+        const t = i / rate;
+        const envelope = 0.3 + 0.28 * Math.sin(2 * Math.PI * 3 * t);
+        view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 220 * t) * envelope * 32767), true);
+      }
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+      const audio = "data:audio/wav;base64," + btoa(binary);
+      const today = new Date().toLocaleDateString("sv-SE");
+      localStorage.setItem("chk54.rhythm", localStorage.getItem("guitar.rhythm.v1") ?? "");
+      localStorage.setItem("chk54.steady", localStorage.getItem("guitar.steady.v1") ?? "");
+      localStorage.setItem("chk54.tuning", localStorage.getItem("guitar.beatTuning.v1") ?? "");
+      localStorage.setItem("guitar.rhythm.v1", JSON.stringify({
+        "song-star-run": {
+          bestBpm: 84, sessions: 3, minutes: 6, lastAt: today,
+          title: "小星星 · 整首连弹", wholeRuns: 0, lastBar: 2,
+          seg: { from: 1, to: 4 }, segHistory: [{ from: 1, to: 4, at: today, times: 2 }],
+          days: [{ date: today, minutes: 6 }],
+          steadyHistory: [
+            { date: today, bpm: 84, stdevMs: 7, fromBar: 1, toBar: 4 },
+            { date: today, bpm: 88, stdevMs: 9, fromBar: 1, toBar: 4 },
+            { date: today, bpm: 84, stdevMs: 6, fromBar: 1, toBar: 4 },
+          ],
+        },
+      }));
+      localStorage.setItem("guitar.steady.v1", JSON.stringify([
+        { id: "seed-216", date: today, bpm: 84, stdevMs: 7, bars: 8, fromBar: 1, toBar: 4, offsets: [-9, 14, -2, 5], audio },
+      ]));
+      localStorage.setItem("guitar.beatTuning.v1", JSON.stringify({
+        [today + "\\u000084\\u00001"]: { shiftMs: -40, tolMs: 30 },
+        [today + "\\u000084\\u00002"]: { shiftMs: 20, tolMs: 18 },
+      }));
+      localStorage.setItem("guitar.settings.v1", JSON.stringify({ theme: "dark" }));
+      return "ok";
+    })()`);
+    await ab(["reload"]);
+    await sleep(1300);
+    await js(`(() => { document.querySelector(".song-seg-week")?.click(); return "ok"; })()`);
+    await sleep(300);
+    const v216Tuned = await js(`(() => {
+      const node = document.querySelector("[data-song-tuned]");
+      return node ? node.textContent : "";
+    })()`);
+    await js(`(() => { document.querySelector("[data-song-tuned]")?.click(); return "ok"; })()`);
+    await sleep(300);
+    const v216List = await js(`(() => {
+      const items = [...document.querySelectorAll("[data-tuned-list] li")];
+      return JSON.stringify({ count: items.length, first: items[0]?.textContent ?? "", last: items[items.length - 1]?.textContent ?? "" });
+    })()`);
+    // 整套挪：展开逐次 → 最慢一遍 → 循环 → 填 -40 → 应用
+    await js(`(() => { document.querySelector(".song-seg-count")?.click(); return "ok"; })()`);
+    await sleep(300);
+    await js(`(() => { document.querySelector(".song-seg-run-slow-btn")?.click(); return "ok"; })()`);
+    await sleep(300);
+    await js(`(() => {
+      const original = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = () => Promise.resolve();
+      document.querySelector(".song-seg-beat-loop")?.click();
+      HTMLMediaElement.prototype.play = original;
+      return "ok";
+    })()`);
+    await sleep(1500);
+    const v216Exact = await js(`(() => {
+      const input = document.querySelector("[data-tune-exact]");
+      if (input === null) return "none";
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "-40");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      return input.value;
+    })()`);
+    await sleep(200);
+    await js(`(() => { document.querySelector("[data-tune-set]")?.click(); return "ok"; })()`);
+    await sleep(300);
+    const v216Stored = await js(`(() => {
+      const stored = JSON.parse(localStorage.getItem("guitar.beatTuning.v1") ?? "{}");
+      const values = Object.values(stored);
+      const shifts = values.map((item) => item.shiftMs);
+      return JSON.stringify({ count: values.length, shifts: [...new Set(shifts)] });
+    })()`);
+    // 跟练里的容差比例条：进曲目页整首连弹，预备 0 小节
+    await ab(["open", `${URL}?r=${Date.now()}#songs`]);
+    await sleep(1000);
+    await js(`(() => { [...document.querySelectorAll("button")].find((node) => node.textContent?.includes("整首连弹"))?.click(); return "ok"; })()`);
+    await sleep(700);
+    await js(`(() => {
+      const select = document.querySelector(\`.follow select[aria-label="开始前空打几小节"]\`);
+      if (select === null) return "none";
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+      setter.call(select, "0");
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return select.value;
+    })()`);
+    await sleep(200);
+    await js(`(() => { [...document.querySelectorAll(".follow button")].find((node) => node.textContent?.includes("开始跟练"))?.click(); return "ok"; })()`);
+    await sleep(2500);
+    const v216Gauge = await js(`(() => {
+      const node = document.querySelector("[data-follow-tol]");
+      if (node === null) return "none";
+      const track = document.querySelector(".follow-tol-track");
+      const band = document.querySelector(".follow-tol-band");
+      return JSON.stringify({
+        ms: Number(node.getAttribute("data-follow-tol")),
+        pct: track && band && track.getBoundingClientRect().width > 0 ? Math.round((band.getBoundingClientRect().width / track.getBoundingClientRect().width) * 1000) / 10 : 0,
+      });
+    })()`);
+    await js(`(() => {
+      const stops = [...document.querySelectorAll(".follow button")].filter((node) => node.textContent === "停止");
+      stops.forEach((node) => node.click());
+      ["rhythm", "steady", "tuning"].forEach((key) => {
+        const saved = localStorage.getItem("chk54." + key);
+        if (saved === null) localStorage.removeItem("guitar." + (key === "tuning" ? "beatTuning" : key) + ".v1");
+        else localStorage.setItem("guitar." + (key === "tuning" ? "beatTuning" : key) + ".v1", saved);
+        localStorage.removeItem("chk54." + key);
+      });
+      return "ok";
+    })()`);
+    const tunedText = String(v216Tuned).replace(/^"|"$/g, "");
+    const listInfo = JSON.parse(JSON.parse(v216List));
+    const storedInfo = JSON.parse(JSON.parse(v216Stored));
+    const gaugeInfo = String(v216Gauge).startsWith("none") ? null : JSON.parse(JSON.parse(v216Gauge));
+    log(
+      tunedText.includes("调过 2 拍") &&
+        listInfo.count === 2 &&
+        listInfo.last.includes("第 3 拍") &&
+        String(v216Exact).includes("-40") &&
+        storedInfo.count === 4 &&
+        storedInfo.shifts.length === 1 &&
+        storedInfo.shifts[0] === -40 &&
+        gaugeInfo !== null &&
+        gaugeInfo.ms === 25 &&
+        gaugeInfo.pct > 1 &&
+        gaugeInfo.pct < 6,
+      "统计页/跟练：跟练里有容差比例条；「调过 N 拍」点开看改哪几拍；整套挪能填毫秒 (v0.216.0)",
+      `条「${tunedText}」· 列表 ${listInfo.count} 条（末「${listInfo.last}」）· 填「${String(v216Exact).replace(/^"|"$/g, "")}」· 存储 ${storedInfo.count} 拍 shift ${storedInfo.shifts[0]} · 比例条 ${gaugeInfo === null ? "none" : `${gaugeInfo.ms} 毫秒 ${gaugeInfo.pct}%`}`,
+    );
+  }
+
 await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

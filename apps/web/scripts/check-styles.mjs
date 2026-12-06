@@ -2315,6 +2315,23 @@ expect("「整套都挪」点得动、「调过 N 拍」是小字、跟练回执
   );
 })());
 
+expect("跟练的容差比例条、整套挪的精确输入、谱上的容差带都够用 (v0.216.0)", (() => {
+  const track = anyDecls(".follow-tol-track");
+  const band = anyDecls(".follow-tol-band");
+  const exact = anyDecls(".beat-tune-exact");
+  const set = anyDecls(".beat-tune-set");
+  const tol = anyDecls(".tab-score-tol");
+  const list = anyDecls(".song-seg-tuned-list");
+  return (
+    (track.get("max-width") || "").includes("320") &&
+    (band.get("background") || "").includes("232, 176, 75") &&
+    parseFloat(exact.get("min-height") || "0") >= TAP_MIN &&
+    parseFloat(set.get("min-height") || "0") >= TAP_MIN &&
+    tol.get("pointer-events") === "none" &&
+    list.get("list-style") === "none"
+  );
+})());
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  
 console.log(`失败：${failures.join("、")}`);
   process.exit(1);

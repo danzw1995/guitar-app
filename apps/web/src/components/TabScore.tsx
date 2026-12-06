@@ -28,6 +28,12 @@ interface Props {
   marks?: number[];
   /** 当前走到第几拍（0 起）：亮 `marks` 里的哪一条。`null` = 没在练。 */
   markedBeat?: number | null;
+  /**
+   * 当前这一拍的容差（v0.216.0）：跟练时在当前拍两侧画一条半透明的带子，
+   * 让你看见「前后多少毫秒都算在拍上」。宽度按 `ms / 一拍多少毫秒` 换算，
+   * 所以换速度会自动跟着变。
+   */
+  tolerance?: { bpm: number; ms: number };
 }
 
 /**
@@ -49,7 +55,7 @@ interface Props {
  * 生成的）在这里退回现画一张（v0.98.0）——以前会去拿一个不存在的 PNG，跟练面板上
  * 就是一块碎图。现画的图没有 `beats.json` 的拍位置，所以不画竖条。
  */
-export default function TabScore({ id, tab, className, beat, fluid, marks, markedBeat }: Props) {
+export default function TabScore({ id, tab, className, beat, fluid, marks, markedBeat, tolerance }: Props) {
   const label = useMemo(() => tabAriaLabel(tab), [tab]);
   const beats = useScoreBeats();
   const beatsReady = useScoreBeatsReady();
@@ -112,6 +118,21 @@ export default function TabScore({ id, tab, className, beat, fluid, marks, marke
           style={{
             left: `${(band.x / width) * 100}%`,
             width: `${(band.w / width) * 100}%`,
+            ...(bandTop !== null && bandHeight !== null
+              ? { top: `${bandTop}%`, height: `${bandHeight}%` }
+              : null),
+          }}
+          aria-hidden="true"
+        />
+      )}
+      {band && width > 0 && tolerance !== undefined && tolerance.bpm > 0 && (
+        // 容差带（v0.216.0）：一拍多少毫秒 = 60000 / bpm，容差化成「这一拍宽度的几分之几」
+        <span
+          className="tab-score-tol"
+          data-tab-tol={Math.round(tolerance.ms)}
+          style={{
+            left: `${((band.x + band.w / 2) / width) * 100 - ((tolerance.ms / 1000) * (tolerance.bpm / 60) * (band.w / width)) * 100}%`,
+            width: `${2 * ((tolerance.ms / 1000) * (tolerance.bpm / 60) * (band.w / width)) * 100}%`,
             ...(bandTop !== null && bandHeight !== null
               ? { top: `${bandTop}%`, height: `${bandHeight}%` }
               : null),

@@ -43,7 +43,7 @@ import {
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
 import { addMakeup, loadMakeups, makeupsBetween, setMakeupDone } from "../lib/makeup";
 import { decodeWave, waveShapePath } from "../lib/wave";
-import { saveTuningAll, saveTuning, tunedBeatsOf, tuningOf } from "../lib/beat-tuning";
+import { saveTuningAll, saveTuning, parseShiftInput, tunedBeatsOf, tuningEntriesOf, tuningOf } from "../lib/beat-tuning";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
 import { goTo, parseHash } from "../lib/nav";
@@ -626,6 +626,10 @@ export default function Stats() {
   const [beatPlayhead, setBeatPlayhead] = useState(0);
   /** 「整套都挪」之后的回执（v0.215.0）：一句话，换拍就清掉 */
   const [beatTuneNote, setBeatTuneNote] = useState<string | null>(null);
+  /** 「这周」里点开的「调过 N 拍」（v0.216.0）：一列展开看改的是哪几拍。 */
+  const [tunedDay, setTunedDay] = useState<string | null>(null);
+  /** 整套挪的精确输入（v0.216.0）：拖是粗调，这里填毫秒。 */
+  const [beatExact, setBeatExact] = useState("0");
   const loopWindowRef = useRef<{ start: number; end: number } | null>(null);
   /** 上一次循环过的那一拍（v0.213.0）：空格停掉之后再按一下，从同一拍接着循环。 */
   const lastBeatRef = useRef<{
@@ -851,6 +855,8 @@ export default function Stats() {
     setBeatLoop({ key, beat: beatIndex });
     lastBeatRef.current = { key, title, date, bpm, beatIndex, beatCount: run.offsets?.length ?? 0 };
     setSegAudioNote(`${where}正在循环第 ${beatIndex + 1} 拍。`);
+    // 精确输入框跟着这一拍现有的微调走（v0.216.0）：拖完再手输，不该从 0 开始
+    setBeatExact(String(tuningOf(date, bpm, beatIndex).shiftMs));
     // 放大这一拍的波形（v0.212.0）：从整段录音的峰值里截这一段再重采样成 110 列
     loopWindowRef.current = { start, end };
     setBeatWave(null);
@@ -2663,14 +2669,37 @@ export default function Stats() {
                               >
                                 {item.date.slice(5)} ·{" "}
                                 {item.minutes > 0 ? `${Math.round(item.minutes)} 分钟` : "不到一分钟"}
-                                {/* 那天把某一拍的「该落」拖过（v0.215.0）：写在日期后面，一眼看得见 */}
-                                {tunedBeatsOf(item.date).length > 0 && (
-                                  <span className="song-seg-day-tuned">
-                                    {" · 调过 "}
-                                    {tunedBeatsOf(item.date).length} 拍
-                                  </span>
-                                )}
                               </button>
+                              {/* 那天把某一拍的「该落」拖过（v0.215.0）：写在日期后面，一眼看得见。
+                                  v0.216.0：点一下列出改的是哪几拍、挪了多少、容差多宽。
+                                  不能嵌在日期按钮里（button 套 button 不合法） */}
+                              {tunedBeatsOf(item.date).length > 0 && (
+                                <button
+                                  type="button"
+                                  className="song-seg-day-tuned"
+                                  data-song-tuned=""
+                                  aria-expanded={tunedDay === item.date}
+                                  title="点一下看改的是哪几拍"
+                                  onClick={() => setTunedDay((current) => (current === item.date ? null : item.date))}
+                                >
+                                  调过 {tunedBeatsOf(item.date).length} 拍
+                                </button>
+                              )}
+                              {tunedDay === item.date && (
+                                <ul className="song-seg-tuned-list" data-tuned-list="">
+                                  {tuningEntriesOf(item.date).map((entry) => (
+                                    <li key={entry.beat}>
+                                      第 {entry.beat + 1} 拍 ·{" "}
+                                      {entry.shiftMs === 0
+                                        ? "该落在拍点上"
+                                        : entry.shiftMs > 0
+                                          ? `该落后挪 ${entry.shiftMs} 毫秒`
+                                          : `该落前挪 ${Math.abs(entry.shiftMs)} 毫秒`}{" "}
+                                      · 容差 ±{entry.tolMs} 毫秒
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
                               {(dayRange !== undefined || item.fastest !== null) && (
                                 <button
                                   type="button"
@@ -3029,6 +3058,45 @@ export default function Stats() {
                                                         整套都挪 {waved.shiftMs} 毫秒
                                                       </button>
                                                     )}
+                                                    {/* 精确输入（v0.216.0）：拖是粗调，填毫秒是细调 */}
+                                                    <label className="beat-tune-exact-field">
+                                                      整套挪
+                                                      <input
+                                                        className="beat-tune-exact"
+                                                        data-tune-exact=""
+                                                        type="number"
+                                                        inputMode="numeric"
+                                                        min={-300}
+                                                        max={300}
+                                                        step={1}
+                                                        value={beatExact}
+                                                        aria-label="整套挪多少毫秒"
+                                                        onChange={(event) => setBeatExact(event.target.value)}
+                                                      />
+                                                      毫秒
+                                                    </label>
+                                                    <button
+                                                      type="button"
+                                                      className="beat-tune-set"
+                                                      data-tune-set=""
+                                                      onClick={() => {
+                                                        const value = parseShiftInput(beatExact);
+                                                        if (value === null) {
+                                                          setBeatTuneNote("填 −300 到 300 之间的整数。");
+                                                          return;
+                                                        }
+                                                        const count = saveTuningAll(
+                                                          waved.run.date,
+                                                          waved.run.bpm,
+                                                          offsets.length,
+                                                          value,
+                                                        );
+                                                        setBeatWave((current) => (current === null ? current : { ...current }));
+                                                        setBeatTuneNote(`这一套 ${count} 拍都挪了 ${value} 毫秒。`);
+                                                      }}
+                                                    >
+                                                      应用
+                                                    </button>
                                                   </span>
                                                 )}
                                                 {beatTuneNote !== null && (

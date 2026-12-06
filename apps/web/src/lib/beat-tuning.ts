@@ -119,3 +119,34 @@ export function tunedBeatsOf(date: string): number[] {
   }
   return [...new Set(beats)].sort((a, b) => a - b);
 }
+
+/**
+ * 这一天的每一条微调（v0.216.0）：点「调过 2 拍」时列出来看——改的是哪几拍、
+ * 目标挪了多少、容差放到多宽。同一拍只取一条（后写的覆盖前面的）。
+ */
+export interface TuningEntry extends BeatTuning {
+  beat: number;
+}
+
+export function tuningEntriesOf(date: string): TuningEntry[] {
+  const log = loadTuning();
+  const byBeat = new Map<number, TuningEntry>();
+  for (const [key, value] of Object.entries(log)) {
+    const [day, , beat] = key.split("\u0000");
+    if (day !== date) continue;
+    const index = Number(beat);
+    if (!Number.isInteger(index) || index < 0) continue;
+    byBeat.set(index, { beat: index, ...value });
+  }
+  return [...byBeat.values()].sort((a, b) => a.beat - b.beat);
+}
+
+/** 手输的毫秒（v0.216.0）：空、不是数、超范围都当没输。 */
+export function parseShiftInput(text: string): number | null {
+  if (text.trim() === "") return null;
+  const value = Number(text);
+  if (!Number.isFinite(value)) return null;
+  const rounded = Math.round(value);
+  if (rounded < -SHIFT_LIMIT || rounded > SHIFT_LIMIT) return null;
+  return rounded;
+}

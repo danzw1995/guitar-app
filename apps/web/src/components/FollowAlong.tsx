@@ -24,6 +24,7 @@ import {
   type JudgeLevel,
 } from "../lib/judge-levels";
 import TabScore from "./TabScore";
+import { DEFAULT_TUNING, tuningOf } from "../lib/beat-tuning";
 
 export interface FollowTarget {
   id: string;
@@ -673,6 +674,15 @@ export default function FollowAlong({
   })();
   /** 候选落点的集合（v0.171.0）：判断当前拍要不要轻响用。 */
   const candSet = useMemo(() => new Set(candBeats ?? []), [candBeats]);
+  /**
+   * 当前这一拍的容差（v0.216.0）：跟练时在谱上画一条带子，让「前后多少算在拍上」
+   * 看得见。取这条最近一次判稳那天的微调；没调过就用默认 25 毫秒。
+   */
+  const toleranceOfBeat = (beat: number): number => {
+    const lastDate = loadRhythm()[target.id]?.steadyHistory?.slice(-1)[0]?.date;
+    if (lastDate === undefined) return DEFAULT_TUNING.tolMs;
+    return tuningOf(lastDate, bpm, beat).tolMs;
+  };
   /** 每一拍有哪些音（v0.171.0）：走到候选拍时把这一拍的音轻轻放一下。 */
   const beatMidis = useMemo(() => {
     const perBeat = 60 / Math.max(1, bpm);
@@ -1423,7 +1433,29 @@ export default function FollowAlong({
         tab={target.tab}
         {...(candBeats && candBeats.length > 0 ? { marks: candBeats } : {})}
         markedBeat={beatCursor}
+        {...(beatCursor === null
+          ? {}
+          : { tolerance: { bpm, ms: toleranceOfBeat(beatCursor) } })}
       />
+
+      {/* 容差比例条（v0.216.0）：整首连弹这种运行时画的谱没有「每拍在哪」的数据，
+          谱上那条带子画不出来，就单独给一条「一拍有多宽、容差占多少」的尺子 */}
+      {running && beatCursor !== null && (
+        <div className="follow-tol" data-follow-tol={toleranceOfBeat(beatCursor)}>
+          <span className="follow-tol-label" aria-hidden="true">
+            容差 ±{toleranceOfBeat(beatCursor)} 毫秒
+          </span>
+          <span className="follow-tol-track" aria-hidden="true">
+            <span
+              className="follow-tol-band"
+              style={{
+                left: `${50 - (toleranceOfBeat(beatCursor) / (60000 / Math.max(1, bpm))) * 50}%`,
+                width: `${(toleranceOfBeat(beatCursor) / (60000 / Math.max(1, bpm))) * 100}%`,
+              }}
+            />
+          </span>
+        </div>
+      )}
 
       {/*
         只圈一小节时，把那一小节单独放大一份（v0.130.0）。

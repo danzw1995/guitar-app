@@ -175,6 +175,7 @@ for (const device of VIEWPORTS) {
             !node.classList.contains("song-seg") &&
             // 行内的小链接（v0.196.0）：这一行本身还有「段」和「×」两处够大的落点
             !node.classList.contains("song-seg-week") &&
+      !node.classList.contains("song-seg-day-tuned") &&
             // 曲目卡标题旁的小链接（v0.213.0）：卡里另有「整首连弹」「上次只练」两处主按钮
             !node.classList.contains("song-lastbar") &&
         // 逐拍药丸和补账的小方框（v0.210.0）：它们本来就是密集小件——逐拍要能在

@@ -4507,6 +4507,48 @@ button.steady-best-tag:hover {
   pointer-events: none;
   transition: left 90ms linear, width 90ms linear;
 }
+/* 跟练时的容差带（v0.216.0）：在当前拍两侧画「前后多少毫秒都算在拍上」，
+   宽度按 bpm 换算，所以换速度会自动收窄/放宽。不吃点击，免得挡住谱。 */
+.tab-score-tol {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: rgba(232, 176, 75, 0.12);
+  border-radius: 3px;
+  pointer-events: none;
+  transition: left 90ms linear, width 90ms linear;
+}
+/* 跟练时的容差比例条（v0.216.0）：一整条 = 一拍，中间半透明那段 = 容差。
+   运行时画的谱（整首连弹）没有每拍坐标，谱上画不出来，就靠这条尺子。 */
+.follow-tol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: -2px 0 8px;
+  max-width: 420px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.follow-tol-track {
+  position: relative;
+  flex: 1 1 200px;
+  max-width: 320px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(139, 148, 158, 0.18);
+  overflow: hidden;
+}
+
+.follow-tol-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(232, 176, 75, 0.55);
+}
+
 /* 跟练时的候选落点（v0.170.0）：谱底下一排短线，走到哪一拍就亮哪一条 */
 .tab-score-marks {
   position: absolute;
@@ -7701,10 +7743,81 @@ button.steady-best-tag:hover {
   font-size: 12px;
 }
 
-/* 「这周」明细里标一句「调过 2 拍」（v0.215.0）：那天的录音回放被手动挪过落点 */
+/* 「这周」明细里标一句「调过 2 拍」（v0.215.0）：那天的录音回放被手动挪过落点。
+   v0.216.0：点得开、列出改的是哪几拍——11px 中文上的虚线下划线像被划掉，改用留间距的底边 */
 .song-seg-day-tuned {
+  padding: 2px 4px 3px;
+  border: 0;
+  border-bottom: 1px dotted var(--line-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.song-seg-day-tuned:hover,
+.song-seg-day-tuned:focus-visible {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+.song-seg-day-tuned:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.song-seg-tuned-list {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0 0 0 12px;
+  list-style: none;
   color: var(--muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 精确输入（v0.216.0）：拖是粗调，填毫秒是细调 */
+.beat-tune-exact-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.beat-tune-exact {
+  width: 72px;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.beat-tune-set {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.beat-tune-set:hover,
+.beat-tune-set:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* 跟练回执里那一拍的小波形（v0.215.0）：和统计页同一套线，拖法一样 */
@@ -8370,22 +8483,30 @@ button.steady-best-tag:hover {
 }
 
 .song-seg-week-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  /* 一天一条、整宽铺开（v0.216.0）：之前挤成一行，展开「调过 N 拍」会把日期压成竖排 */
+  display: grid;
+  gap: 2px;
   margin: 0;
-  padding: 0 0 0 2px;
+  padding: 0;
   list-style: none;
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
-/* 一天一条：前面是「看那天练了什么」，后面那枚「圈回」按那天最快的一条走（v0.198.0） */
+/* 一天一条：前面是「看那天练了什么」，后面那枚「圈回」按那天最快的一条走（v0.198.0）
+   v0.216.0：「调过 N 拍」展开的那几行要能掉到下一行，否则日期按钮会被挤成一条竖排 */
 .song-seg-week-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
+}
+
+.song-seg-tuned-list {
+  /* 展开的几行永远排在最后（v0.216.0）：DOM 里它在「圈回」前面，不排序会把圈回挤到下一行 */
+  flex: 1 0 100%;
+  order: 9;
 }
 
 .song-seg-day-go {
