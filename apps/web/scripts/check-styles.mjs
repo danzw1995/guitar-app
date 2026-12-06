@@ -2289,6 +2289,18 @@ expect("波形上「该落的位置」是灰虚线、「实际落的位置」用
     bar.get("font-size") === "11px"
   );
 })());
+expect("波形上的两根线能拖：光标是左右箭头，容差带是淡黄、不挡波形，练习页的「上次停在第几节」够高 (v0.214.0)", (() => {
+  const tune = anyDecls(".song-seg-beat-tune");
+  const band = anyDecls(".song-seg-beat-band");
+  const lastbar = anyDecls(".practice-gap-lastbar");
+  return (
+    tune.get("cursor") === "ew-resize" &&
+    tune.get("fill") === "transparent" &&
+    (band.get("fill") || "").startsWith("rgba(232, 176, 75") &&
+    (parseFloat(lastbar.get("min-height") || "0") >= TAP_MIN)
+  );
+})());
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  
 console.log(`失败：${failures.join("、")}`);
   process.exit(1);

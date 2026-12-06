@@ -43,6 +43,7 @@ import {
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
 import { addMakeup, loadMakeups, makeupsBetween, setMakeupDone } from "../lib/makeup";
 import { decodeWave, waveShapePath } from "../lib/wave";
+import { saveTuning, tuningOf } from "../lib/beat-tuning";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
 import { goTo, parseHash } from "../lib/nav";
@@ -611,9 +612,16 @@ export default function Stats() {
   const [beatWave, setBeatWave] = useState<{
     key: string;
     path: string;
-    gridX: number | null;
-    hitX: number | null;
-    late: boolean;
+    /** 「该落」那根线的原始像素位（未调过目标偏移） */
+    gridBase: number;
+    /** 「实际落」那根线；没有逐拍数据时是 null */
+    hitBase: number | null;
+    /** 每秒多少像素：拖线时把毫秒换算回像素 */
+    scale: number;
+    /** 调过之后存哪天的哪一拍（v0.214.0） */
+    run: { date: string; bpm: number; beat: number };
+    shiftMs: number;
+    tolMs: number;
   } | null>(null);
   const [beatPlayhead, setBeatPlayhead] = useState(0);
   const loopWindowRef = useRef<{ start: number; end: number } | null>(null);
@@ -624,6 +632,8 @@ export default function Stats() {
     date: string;
     bpm: number;
     beatIndex: number;
+    /** 这一遍有几拍（v0.214.0）：[ ] 换拍时要知道边界 */
+    beatCount: number;
   } | null>(null);
   const stopBeatLoop = (): void => {
     beatLoopRef.current?.pause();
@@ -654,14 +664,30 @@ export default function Stats() {
   // 空格开始/停循环（v0.213.0）：跟跟练面板一套手感；焦点在输入框/按钮上时不动
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent): void => {
-      if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const modifiable = event.ctrlKey || event.metaKey || event.altKey;
       const target = event.target as HTMLElement | null;
-      if (
+      const inField =
         target !== null &&
-        target.closest("input, select, textarea, button, a, [contenteditable='true']") !== null
-      ) {
+        target.closest("input, select, textarea, button, a, [contenteditable='true']") !== null;
+      // [ ] 换拍（v0.214.0）：循环着的时候不用回面板点药丸
+      const step =
+        event.code === "BracketLeft" || event.code === "ArrowLeft"
+          ? -1
+          : event.code === "BracketRight" || event.code === "ArrowRight"
+            ? 1
+            : 0;
+      if (step !== 0 && beatLoop !== null && !modifiable && !inField) {
+        const last = lastBeatRef.current;
+        if (last === null || last.beatCount < 2) return;
+        event.preventDefault();
+        const next = Math.min(last.beatCount - 1, Math.max(0, beatLoop.beat + step));
+        if (next === beatLoop.beat) return;
+        stopBeatLoop();
+        toggleBeatLoop(last.key, last.title, last.date, last.bpm, next);
         return;
       }
+      if (event.code !== "Space" || modifiable) return;
+      if (inField) return;
       if (beatLoop !== null) {
         event.preventDefault();
         stopBeatLoop();
@@ -821,7 +847,7 @@ export default function Stats() {
       setSegAudioNote(`${where}的录音放不出来——浏览器没让放。`);
     });
     setBeatLoop({ key, beat: beatIndex });
-    lastBeatRef.current = { key, title, date, bpm, beatIndex };
+    lastBeatRef.current = { key, title, date, bpm, beatIndex, beatCount: run.offsets?.length ?? 0 };
     setSegAudioNote(`${where}正在循环第 ${beatIndex + 1} 拍。`);
     // 放大这一拍的波形（v0.212.0）：从整段录音的峰值里截这一段再重采样成 110 列
     loopWindowRef.current = { start, end };
@@ -849,15 +875,84 @@ export default function Stats() {
       // 这一拍该落的位置（正中间那 0.25 秒之后）和你实际落的位置（v0.213.0）
       const span = Math.max(0.001, end - start);
       const offsetMs = run.offsets?.[beatIndex];
-      const gridX = Math.min(218, Math.max(2, (0.25 / span) * 220));
-      const hitX =
+      const scale = 220 / span;
+      const gridBase = Math.min(218, Math.max(2, (0.25 / span) * 220));
+      const hitBase =
         offsetMs === undefined
           ? null
           : Math.min(218, Math.max(2, ((0.25 + offsetMs / 1000) / span) * 220));
-      setBeatWave({ key, path: waveShapePath(resampled), gridX, hitX, late: (offsetMs ?? 0) > 0 });
+      // 手动微调过的目标位置与容差（v0.214.0）：拖过就按拖过的算
+      const tuning = tuningOf(date, bpm, beatIndex);
+      setBeatWave({
+        key,
+        path: waveShapePath(resampled),
+        gridBase,
+        hitBase,
+        scale,
+        run: { date, bpm, beat: beatIndex },
+        shiftMs: tuning.shiftMs,
+        tolMs: tuning.tolMs,
+      });
     })();
   };
 
+  /**
+   * 波形上的两根线能拖（v0.214.0）。
+   *
+   * 拖「该落」那根改目标位置：录音里这一拍本来就晚一点的时候，按死拍点算会一直判你拖。
+   * 拖容差带的边改容差：宽一点，前后多少毫秒以内都算在拍上。
+   * 改完按「哪天 + 速度 + 第几拍」存起来，下次循环同一拍还是这个设置。
+   */
+  const clampX = (value: number): number => Math.min(218, Math.max(2, value));
+  const beatWaveRef = useRef(beatWave);
+  beatWaveRef.current = beatWave;
+  const startTune = (event: React.PointerEvent<SVGRectElement>, kind: "target" | "tol"): void => {
+    if (beatWave === null) return;
+    const svg = event.currentTarget.ownerSVGElement;
+    if (svg === null) return;
+    event.preventDefault();
+    const move = (moveEvent: PointerEvent): void => {
+      const box = svg.getBoundingClientRect();
+      if (box.width <= 0) return;
+      const x = ((moveEvent.clientX - box.left) / box.width) * 220;
+      setBeatWave((current) => {
+        if (current === null) return current;
+        if (kind === "target") {
+          const shiftMs = Math.round(((x - current.gridBase) / current.scale) * 1000);
+          return { ...current, shiftMs: Math.max(-300, Math.min(300, shiftMs)) };
+        }
+        const tolMs = Math.round((Math.abs(x - clampX(current.gridBase + (current.shiftMs / 1000) * current.scale)) / current.scale) * 1000);
+        return { ...current, tolMs: Math.max(10, Math.min(300, tolMs)) };
+      });
+    };
+    const finish = (): void => {
+      window.removeEventListener("pointermove", move);
+      const current = beatWaveRef.current;
+      if (current !== null) {
+        saveTuning(current.run.date, current.run.bpm, current.run.beat, {
+          shiftMs: current.shiftMs,
+          tolMs: current.tolMs,
+        });
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish, { once: true });
+  };
+  /** 这一拍按调过的目标算出来的样子：位置、容差带、早/晚。 */
+  const waved = (() => {
+    if (beatWave === null) return null;
+    const gridX = clampX(beatWave.gridBase + (beatWave.shiftMs / 1000) * beatWave.scale);
+    const tolPx = (beatWave.tolMs / 1000) * beatWave.scale;
+    const bandLeft = clampX(gridX - tolPx);
+    const bandRight = clampX(gridX + tolPx);
+    return {
+      ...beatWave,
+      gridX,
+      bandLeft,
+      bandWidth: Math.max(2, bandRight - bandLeft),
+      late: beatWave.hitBase !== null && beatWave.hitBase > gridX,
+    };
+  })();
   // 和弦转换：四组进行各自练到多快（`guitar.chords.v1`，v0.59.0 起）
   const chords = loadChords();
   const chordDone = PROGRESSIONS.filter((progression) => chords[progression.id]).length;
@@ -2901,7 +2996,13 @@ export default function Stats() {
                                             <>
                                               {/* 一句提示（v0.210.0）：药丸本身不像按钮，写清楚能点 */}
                                               <p className="song-seg-beat-hint">
-                                                点一拍，只听那一拍；要反复跟，让它循环。空格开始/停。
+                                                点一拍，只听那一拍；要反复跟，让它循环。空格开始/停，[ ] 换拍。
+                                                {waved !== null && beatLoop?.key === loopKey && (
+                                                  <span className="song-seg-beat-tune-note">
+                                                    「该落」{waved.shiftMs === 0 ? "在拍点上" : waved.shiftMs > 0 ? `往后挪了 ${waved.shiftMs} 毫秒` : `往前挪了 ${Math.abs(waved.shiftMs)} 毫秒`}
+                                                    ，容差 ±{waved.tolMs} 毫秒——拖虚线或带子边能改。
+                                                  </span>
+                                                )}
                                               </p>
                                               <div className="song-seg-beat-head">
                                                 <button
@@ -2925,32 +3026,67 @@ export default function Stats() {
                                                 </button>
                                               </div>
                                               {/* 放大这一拍的波形（v0.212.0）：竖线跟到哪儿就是放到哪儿 */}
-                                              {beatLoop?.key === loopKey && beatWave !== null && beatWave.key === loopKey && (
+                                              {beatLoop?.key === loopKey && waved !== null && waved.key === loopKey && (
                                                 <svg
                                                   className="song-seg-beat-wave"
                                                   viewBox="0 0 220 34"
-                                                  role="img"
-                                                  aria-label={`第 ${beatLoop.beat + 1} 拍的波形，竖线跟着放`}
+                                                  preserveAspectRatio="none"
+                                                  role="group"
+                                                  aria-label={`第 ${beatLoop.beat + 1} 拍的波形：灰虚线是该落的位置（拖动可改），中间的带子是容差，竖线跟着放`}
                                                   data-beat-wave=""
                                                 >
-                                                  <path d={beatWave.path} />
+                                                  <path d={waved.path} />
+                                                  {/* 容差带（v0.214.0）：带边能拖，宽一点前后多少毫秒都算在拍上 */}
+                                                  <rect
+                                                    className="song-seg-beat-band"
+                                                    x={waved.bandLeft}
+                                                    y={1}
+                                                    width={waved.bandWidth}
+                                                    height={32}
+                                                  >
+                                                    <title>容差带：拖右边沿调宽窄</title>
+                                                  </rect>
                                                   {/* 该落在哪儿（虚线）与手上实际落在哪儿（实线），v0.213.0 */}
                                                   <line
                                                     className="song-seg-beat-grid"
-                                                    x1={beatWave.gridX ?? 0}
-                                                    x2={beatWave.gridX ?? 0}
+                                                    x1={waved.gridX}
+                                                    x2={waved.gridX}
                                                     y1={1}
                                                     y2={33}
                                                   />
-                                                  {beatWave.hitX !== null && (
+                                                  {/* 两个手柄分开落点（v0.214.0）：「该落」在下半边，容差边沿在上半边，
+                                                      否则容差小的时候两个热区会叠在一起，拖虚线变成改容差 */}
+                                                  <rect
+                                                    className="song-seg-beat-tune"
+                                                    data-tune="target"
+                                                    x={waved.gridX - 5}
+                                                    y={11}
+                                                    width={10}
+                                                    height={22}
+                                                    onPointerDown={(event) => startTune(event, "target")}
+                                                  >
+                                                    <title>拖我改「该落」的位置：这一拍本来就晚一点时用</title>
+                                                  </rect>
+                                                  <rect
+                                                    className="song-seg-beat-tune"
+                                                    data-tune="tol"
+                                                    x={waved.bandLeft + waved.bandWidth - 6}
+                                                    y={1}
+                                                    width={12}
+                                                    height={10}
+                                                    onPointerDown={(event) => startTune(event, "tol")}
+                                                  >
+                                                    <title>拖我改容差：前后多少毫秒以内算在拍上</title>
+                                                  </rect>
+                                                  {waved.hitBase !== null && (
                                                     <line
-                                                      className={`song-seg-beat-hit${beatWave.late ? " late" : " early"}`}
-                                                      x1={beatWave.hitX}
-                                                      x2={beatWave.hitX}
+                                                      className={`song-seg-beat-hit${waved.late ? " late" : " early"}`}
+                                                      x1={waved.hitBase}
+                                                      x2={waved.hitBase}
                                                       y1={6}
                                                       y2={28}
                                                     >
-                                                      <title>{beatWave.late ? "这一下比拍子晚了" : "这一下比拍子早了"}</title>
+                                                      <title>{waved.late ? "这一下比拍子晚了" : "这一下比拍子早了"}</title>
                                                     </line>
                                                   )}
                                                   <line

@@ -7830,6 +7830,32 @@ button.steady-best-tag:hover {
   stroke-linecap: round;
 }
 
+/* 容差带与两根可拖的线（v0.214.0）：带子淡、手柄透明但够宽，鼠标落上去是左右箭头 */
+.song-seg-beat-band {
+  fill: rgba(232, 176, 75, 0.1);
+}
+
+.song-seg-beat-tune {
+  fill: transparent;
+  cursor: ew-resize;
+}
+
+.song-seg-beat-tune:hover {
+  fill: rgba(232, 176, 75, 0.14);
+}
+
+.song-seg-beat-tune-note {
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+.practice-gap-lastbar {
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .song-seg-beat {
   padding: 1px 6px;
   border: 1px solid transparent;

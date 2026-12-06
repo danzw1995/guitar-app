@@ -9058,7 +9058,136 @@ try {
     `卡上「${JSON.parse(plain(v213Card)).text}」 · 跳转 ${JSON.parse(plain(v213Jump)).from}-${JSON.parse(plain(v213Jump)).to} · 波形 ${JSON.parse(plain(v213Wave)).grid}/${JSON.parse(plain(v213Wave)).hit}（早 ${JSON.parse(plain(v213Wave)).early} / 晚 ${JSON.parse(plain(v213Wave)).late}） · 空格停「${JSON.parse(plain(v213Spaced)).label}」 · 再按「${JSON.parse(plain(v213Back)).label}」`,
   );
 
-  await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
+    // 18ba) v0.214.0：波形两根线能拖（改这一拍的目标与容差）、] 换下一拍、练习页「上次停在第几节」直接跳
+  {
+    await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+    await sleep(900);
+    await js(`(() => {
+      const rate = 8000;
+      const samples = rate * 2;
+      const buffer = new ArrayBuffer(44 + samples * 2);
+      const view = new DataView(buffer);
+      const ascii = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+      ascii(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); ascii(8, "WAVEfmt ");
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true); ascii(36, "data"); view.setUint32(40, samples * 2, true);
+      for (let i = 0; i < samples; i += 1) {
+        const t = i / rate;
+        const envelope = 0.3 + 0.28 * Math.sin(2 * Math.PI * 3 * t);
+        view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 220 * t) * envelope * 32767), true);
+      }
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+      const audio = "data:audio/wav;base64," + btoa(binary);
+      const today = new Date().toLocaleDateString("sv-SE");
+      localStorage.setItem("chk52.rhythm", localStorage.getItem("guitar.rhythm.v1") ?? "");
+      localStorage.setItem("guitar.rhythm.v1", JSON.stringify({
+        "song-star-run": {
+          bestBpm: 84, sessions: 3, minutes: 6, lastAt: today,
+          title: "小星星 · 整首连弹", wholeRuns: 0, lastBar: 3,
+          seg: { from: 2, to: 3 },
+          segHistory: [{ from: 2, to: 3, at: today, times: 3 }],
+          steadyHistory: [
+            { date: today, bpm: 92, stdevMs: 9, fromBar: 2, toBar: 3 },
+            { date: today, bpm: 88, stdevMs: 8, fromBar: 2, toBar: 3 },
+            { date: today, bpm: 84, stdevMs: 7, fromBar: 2, toBar: 3 },
+            { date: today, bpm: 92, stdevMs: 9, fromBar: 2, toBar: 3 },
+            { date: today, bpm: 80, stdevMs: 6, fromBar: 2, toBar: 3 },
+          ],
+        },
+      }));
+      localStorage.setItem("guitar.steady.v1", JSON.stringify([
+        { id: "seed-214", date: today, bpm: 84, stdevMs: 7, bars: 8, fromBar: 2, toBar: 3, offsets: [-9, 14, -2, 5], audio },
+      ]));
+      localStorage.setItem("guitar.settings.v1", JSON.stringify({ theme: "dark" }));
+      localStorage.removeItem("guitar.beatTuning.v1");
+      return "ok";
+    })()`);
+    await ab(["reload"]);
+    await sleep(1400);
+    await js(`(() => { document.querySelector(".song-seg-count")?.click(); return "ok"; })()`);
+    await sleep(320);
+    await js(`(() => { document.querySelector(".song-seg-run-slow-btn")?.click(); return "ok"; })()`);
+    await sleep(320);
+    await js(`(() => {
+      const original = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = () => Promise.resolve();
+      document.querySelector(".song-seg-beat-loop")?.click();
+      HTMLMediaElement.prototype.play = original;
+      return "ok";
+    })()`);
+    await sleep(1500);
+    const v214Wave = await js(`(() => JSON.stringify({
+      svg: document.querySelectorAll("[data-beat-wave]").length,
+      handles: document.querySelectorAll(".song-seg-beat-tune").length,
+      note: document.querySelector(".song-seg-beat-tune-note")?.textContent ?? "",
+    }))()`);
+    // 拖「该落」那根线：右移 26px（PointerEvent 走 window 上的 pointermove/up）
+    await js(`(() => {
+      const svg = document.querySelector("[data-beat-wave]");
+      if (!svg) return "none";
+      const rect = svg.getBoundingClientRect();
+      const handle = svg.querySelectorAll(".song-seg-beat-tune")[0];
+      handle?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: rect.left + 30, clientY: rect.top + 22, pointerId: 7 }));
+      return "ok";
+    })()`);
+    await sleep(180);
+    await js(`(() => {
+      const svg = document.querySelector("[data-beat-wave]");
+      const rect = svg.getBoundingClientRect();
+      window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: rect.left + 56, clientY: rect.top + 22, pointerId: 7 }));
+      return "ok";
+    })()`);
+    await sleep(220);
+    await js(`(() => { window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 0, clientY: 0, pointerId: 7 })); return "ok"; })()`);
+    await sleep(420);
+    const v214Tune = await js(`(() => JSON.stringify({
+      note: document.querySelector(".song-seg-beat-tune-note")?.textContent ?? "",
+      stored: localStorage.getItem("guitar.beatTuning.v1") ?? "",
+    }))()`);
+    const v214Before = await js(`(() => document.querySelector(".song-seg-beat-loop")?.textContent ?? "")()`);
+    await js(`(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "BracketRight", key: "]", bubbles: true })); return "ok"; })()`);
+    await sleep(900);
+    const v214After = await js(`(() => document.querySelector(".song-seg-beat-loop")?.textContent ?? "")()`);
+    await ab(["open", `${URL}?r=${Date.now()}#practice`]);
+    await sleep(900);
+    const v214Jump = await js(`(() => {
+      const node = document.querySelector("[data-practice-lastbar]");
+      if (!node) return JSON.stringify({ found: false, text: "" });
+      const text = node.textContent;
+      node.click();
+      return JSON.stringify({ found: true, text });
+    })()`);
+    await sleep(900);
+    const v214Range = await js(`(() => JSON.stringify({
+      from: document.querySelector('.follow select[aria-label="循环从第几小节开始"]')?.value ?? "",
+      to: document.querySelector('.follow select[aria-label="循环到第几小节结束"]')?.value ?? "",
+    }))()`);
+    await js(`(() => {
+      localStorage.setItem("guitar.rhythm.v1", localStorage.getItem("chk52.rhythm") ?? "");
+      localStorage.removeItem("chk52.rhythm");
+      localStorage.removeItem("guitar.beatTuning.v1");
+      return "ok";
+    })()`);
+    const v214 = (raw) => JSON.parse(JSON.parse(raw));
+    const waveInfo = v214(v214Wave);
+    const tuneInfo = v214(v214Tune);
+    const jumpInfo = v214(v214Jump);
+    const rangeInfo = v214(v214Range);
+    const shift = tuneInfo.stored ? Number(Object.values(JSON.parse(tuneInfo.stored))[0]?.shiftMs ?? 0) : 0;
+    log(
+      waveInfo.handles === 2 && waveInfo.svg === 1 &&
+        tuneInfo.note.includes("该落") && Math.abs(shift) > 10 &&
+        v214Before !== v214After &&
+        jumpInfo.found === true && rangeInfo.from === "3" && rangeInfo.to === "3",
+      "统计页：波形两根线能拖（目标写进 guitar.beatTuning.v1）、「]」换下一拍、练习页「上次停在第 3 节」直接跳",
+      `把手 ${waveInfo.handles} · 「${tuneInfo.note}」· shift ${shift} · 换拍「${v214Before}」→「${v214After}」· 练习页「${jumpInfo.text}」→ ${rangeInfo.from}-${rangeInfo.to}`,
+    );
+  }
+
+await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {
   // 断言脚本自己报错也要算失败：以前只有 finally，异常会被吞掉还打印「通过」

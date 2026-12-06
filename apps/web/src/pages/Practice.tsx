@@ -912,6 +912,29 @@ export default function Practice() {
               ))}
             </select>
           </label>
+          {/* 上次停在哪一节（v0.214.0）：补的时候直接从那儿接着走，不用再从开头弹 */}
+          {(() => {
+            const lastBar = records[`${gapPickSong.id}-run`]?.lastBar;
+            if (lastBar === undefined) return null;
+            return (
+              <button
+                type="button"
+                className="btn-quiet practice-gap-lastbar"
+                data-practice-lastbar=""
+                title={`${gapPickSong.title} 上次停在第 ${lastBar} 节，点一下从那儿接着补`}
+                onClick={() => {
+                  addMakeup(gapPickSong.id, gapDay);
+                  goTo("songs", undefined, {
+                    run: gapPickSong.id,
+                    from: String(lastBar),
+                    to: String(lastBar),
+                  });
+                }}
+              >
+                上次停在第 {lastBar} 节
+              </button>
+            );
+          })()}
           <button
             type="button"
             className="btn-quiet practice-gap-go"
