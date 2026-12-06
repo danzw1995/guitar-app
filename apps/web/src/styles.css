@@ -7517,6 +7517,32 @@ button.steady-best-tag:hover {
   outline-offset: 1px;
 }
 
+/* 曲目卡上的「上次停在第 N 节」（v0.213.0）：跟「上次只练」一个样子，点一下从那儿接着走。
+   11px 的中文上，虚线下划线正压在字底，看着像被划掉——换成留一点间距的底边 */
+.song-lastbar {
+  padding: 2px 4px 3px;
+  border: 0;
+  border-bottom: 1px dotted var(--line-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.song-lastbar:hover,
+.song-lastbar:focus-visible {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+.song-lastbar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* 统计页「最常练的小段」（v0.193.0）：一行一段，整行能点 */
 /* v0.194.0：按曲目分组，每行右边多一枚「划掉这段」 */
 .song-seg-groups {
@@ -7775,6 +7801,27 @@ button.steady-best-tag:hover {
   stroke: var(--accent);
   stroke-width: 1;
   stroke-linejoin: round;
+}
+
+/* 该落的位置（虚线）与手上实际落的位置（实线），v0.213.0 */
+.song-seg-beat-grid {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+
+.song-seg-beat-hit {
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.song-seg-beat-hit.early {
+  stroke: var(--accent);
+}
+
+.song-seg-beat-hit.late {
+  stroke: var(--muted);
 }
 
 .song-seg-beat-playhead {

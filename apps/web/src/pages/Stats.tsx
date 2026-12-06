@@ -607,9 +607,24 @@ export default function Stats() {
   const [beatLoop, setBeatLoop] = useState<{ key: string; beat: number } | null>(null);
   const beatLoopRef = useRef<HTMLAudioElement | null>(null);
   // 循环时把这一拍的波形放大（v0.212.0）：光有药丸高亮看不出来这一拍是抢是拖
-  const [beatWave, setBeatWave] = useState<{ key: string; path: string } | null>(null);
+  // v0.213.0：再把「这一拍该落的位置」和「你实际落的位置」画上去
+  const [beatWave, setBeatWave] = useState<{
+    key: string;
+    path: string;
+    gridX: number | null;
+    hitX: number | null;
+    late: boolean;
+  } | null>(null);
   const [beatPlayhead, setBeatPlayhead] = useState(0);
   const loopWindowRef = useRef<{ start: number; end: number } | null>(null);
+  /** 上一次循环过的那一拍（v0.213.0）：空格停掉之后再按一下，从同一拍接着循环。 */
+  const lastBeatRef = useRef<{
+    key: string;
+    title: string;
+    date: string;
+    bpm: number;
+    beatIndex: number;
+  } | null>(null);
   const stopBeatLoop = (): void => {
     beatLoopRef.current?.pause();
     beatLoopRef.current = null;
@@ -635,6 +650,32 @@ export default function Stats() {
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
+  }, [beatLoop]);
+  // 空格开始/停循环（v0.213.0）：跟跟练面板一套手感；焦点在输入框/按钮上时不动
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target !== null &&
+        target.closest("input, select, textarea, button, a, [contenteditable='true']") !== null
+      ) {
+        return;
+      }
+      if (beatLoop !== null) {
+        event.preventDefault();
+        stopBeatLoop();
+        return;
+      }
+      const last = lastBeatRef.current;
+      if (last === null) return;
+      event.preventDefault();
+      toggleBeatLoop(last.key, last.title, last.date, last.bpm, last.beatIndex);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // stopBeatLoop / toggleBeatLoop 都是每次渲染重建的普通函数，跟着 beatLoop 走就够
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [beatLoop]);
   useEffect(
     () => () => {
@@ -780,6 +821,7 @@ export default function Stats() {
       setSegAudioNote(`${where}的录音放不出来——浏览器没让放。`);
     });
     setBeatLoop({ key, beat: beatIndex });
+    lastBeatRef.current = { key, title, date, bpm, beatIndex };
     setSegAudioNote(`${where}正在循环第 ${beatIndex + 1} 拍。`);
     // 放大这一拍的波形（v0.212.0）：从整段录音的峰值里截这一段再重采样成 110 列
     loopWindowRef.current = { start, end };
@@ -804,7 +846,15 @@ export default function Stats() {
         return peak;
       });
       if (segAudioToken.current !== token) return;
-      setBeatWave({ key, path: waveShapePath(resampled) });
+      // 这一拍该落的位置（正中间那 0.25 秒之后）和你实际落的位置（v0.213.0）
+      const span = Math.max(0.001, end - start);
+      const offsetMs = run.offsets?.[beatIndex];
+      const gridX = Math.min(218, Math.max(2, (0.25 / span) * 220));
+      const hitX =
+        offsetMs === undefined
+          ? null
+          : Math.min(218, Math.max(2, ((0.25 + offsetMs / 1000) / span) * 220));
+      setBeatWave({ key, path: waveShapePath(resampled), gridX, hitX, late: (offsetMs ?? 0) > 0 });
     })();
   };
 
@@ -2851,7 +2901,7 @@ export default function Stats() {
                                             <>
                                               {/* 一句提示（v0.210.0）：药丸本身不像按钮，写清楚能点 */}
                                               <p className="song-seg-beat-hint">
-                                                点一拍，只听那一拍；要反复跟，让它循环。
+                                                点一拍，只听那一拍；要反复跟，让它循环。空格开始/停。
                                               </p>
                                               <div className="song-seg-beat-head">
                                                 <button
@@ -2884,6 +2934,25 @@ export default function Stats() {
                                                   data-beat-wave=""
                                                 >
                                                   <path d={beatWave.path} />
+                                                  {/* 该落在哪儿（虚线）与手上实际落在哪儿（实线），v0.213.0 */}
+                                                  <line
+                                                    className="song-seg-beat-grid"
+                                                    x1={beatWave.gridX ?? 0}
+                                                    x2={beatWave.gridX ?? 0}
+                                                    y1={1}
+                                                    y2={33}
+                                                  />
+                                                  {beatWave.hitX !== null && (
+                                                    <line
+                                                      className={`song-seg-beat-hit${beatWave.late ? " late" : " early"}`}
+                                                      x1={beatWave.hitX}
+                                                      x2={beatWave.hitX}
+                                                      y1={6}
+                                                      y2={28}
+                                                    >
+                                                      <title>{beatWave.late ? "这一下比拍子晚了" : "这一下比拍子早了"}</title>
+                                                    </line>
+                                                  )}
                                                   <line
                                                     className="song-seg-beat-playhead"
                                                     x1={beatPlayhead * 220}

@@ -8953,6 +8953,111 @@ try {
     );
   })(), "练习页「补哪一首」记住上一首、补账里的停在第几节点一下就从那节开始 (v0.212.0)", `今天 ${v212SeedInfo.today} · 停在第 2 节「${JSON.parse(v212Stopped).text}」 · 跳转「${JSON.parse(v212Jump).from}/${JSON.parse(v212Jump).head}」 · 记住「${JSON.parse(v212Gap).value}」`);
 
+    // 18az) 波形上标「该落 / 实际落」、空格开始/停循环、曲目卡写「上次停在第 N 节」(v0.213.0)
+  const v213Seed = js(`(() => {
+    const day = (n) => {
+      const date = new Date();
+      date.setDate(date.getDate() - n);
+      return date.toLocaleDateString("sv-SE");
+    };
+    const today = day(0);
+    // 0.6 秒静音 WAV（v0.213.0）：空头的 WAV 在 Edge 里放不出来，循环起不来
+    const rate = 8000;
+    const samples = Math.floor(rate * 0.6);
+    const buffer = new ArrayBuffer(44 + samples * 2);
+    const view = new DataView(buffer);
+    const ascii = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+    ascii(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); ascii(8, "WAVEfmt ");
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true); ascii(36, "data"); view.setUint32(40, samples * 2, true);
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+    const audio = "data:audio/wav;base64," + btoa(binary);
+    localStorage.setItem("guitar.rhythm.v1", JSON.stringify({
+      "song-star-run": {
+        bestBpm: 84, sessions: 2, minutes: 6, lastAt: today,
+        title: "小星星 · 整首连弹", wholeRuns: 0, lastBar: 3,
+        seg: { from: 2, to: 3 },
+        segHistory: [{ from: 2, to: 3, at: today, times: 2 }],
+        steadyHistory: [
+          { date: day(2), bpm: 92, stdevMs: 12, fromBar: 2, toBar: 3 },
+          { date: today, bpm: 84, stdevMs: 8, fromBar: 2, toBar: 3 },
+        ],
+      },
+    }));
+    localStorage.setItem("guitar.steady.v1", JSON.stringify([
+      { id: "seed-213", date: today, bpm: 84, stdevMs: 9, bars: 4, fromBar: 2, toBar: 3, offsets: [-9, 14, -2, 5], audio },
+    ]));
+    localStorage.setItem("guitar.settings.v1", JSON.stringify({ theme: "dark" }));
+    return "ok";
+  })()`);
+
+  await ab(["open", `${URL}?r=${Date.now()}#songs`]);
+  await sleep(900);
+  const v213Card = await js(`(() => {
+    const card = document.querySelector("#song-song-star");
+    const button = card?.querySelector(".song-lastbar");
+    return JSON.stringify({ text: button?.textContent?.trim() ?? "", has: button !== undefined && button !== null });
+  })()`);
+  await js(`(() => { document.querySelector("#song-song-star .song-lastbar")?.click(); return "ok"; })()`);
+  await sleep(900);
+  const v213Jump = await js(`(() => JSON.stringify({
+    hash: location.hash,
+    from: document.querySelector('.follow select[aria-label="循环从第几小节开始"]')?.value ?? "",
+    to: document.querySelector('.follow select[aria-label="循环到第几小节结束"]')?.value ?? "",
+  }))()`);
+
+  await js(`(() => { location.hash = "#stats"; return "ok"; })()`);
+  await sleep(1000);
+  await js(`(() => { document.querySelector(".song-seg-count")?.click(); return "ok"; })()`);
+  await sleep(300);
+  await js(`(() => { document.querySelector(".song-seg-run-slow-btn")?.click(); return "ok"; })()`);
+  await sleep(300);
+  // 无头浏览器会拦自动播放（v0.213.0）：把 play 换成直接 resolve，循环才起得来；
+  // 波形解码走的是 decodeAudioData，跟放不放声音无关
+  await js(`(() => { HTMLMediaElement.prototype.play = () => Promise.resolve(); return "ok"; })()`);
+  await js(`(() => { document.querySelector(".song-seg-beat-loop")?.click(); return "ok"; })()`);
+  await sleep(1400);
+  const v213Wave = await js(`(() => {
+    const svg = document.querySelector("[data-beat-wave]");
+    const pressed = document.querySelector(".song-seg-beat-loop")?.getAttribute("aria-pressed");
+    return JSON.stringify({
+      grid: svg?.querySelectorAll(".song-seg-beat-grid").length ?? 0,
+      hit: svg?.querySelectorAll(".song-seg-beat-hit").length ?? 0,
+      early: svg?.querySelectorAll(".song-seg-beat-hit.early").length ?? 0,
+      late: svg?.querySelectorAll(".song-seg-beat-hit.late").length ?? 0,
+      pressed,
+    });
+  })()`);
+  await js(`(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); return "ok"; })()`);
+  await js(`(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ", bubbles: true })); return "ok"; })()`);
+  await sleep(400);
+  const v213Spaced = await js(`(() => JSON.stringify({
+    pressed: document.querySelector(".song-seg-beat-loop")?.getAttribute("aria-pressed"),
+    label: document.querySelector(".song-seg-beat-loop")?.textContent?.trim() ?? "",
+  }))()`);
+  await js(`(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ", bubbles: true })); return "ok"; })()`);
+  await sleep(600);
+  const v213Back = await js(`(() => JSON.stringify({
+    pressed: document.querySelector(".song-seg-beat-loop")?.getAttribute("aria-pressed"),
+    label: document.querySelector(".song-seg-beat-loop")?.textContent?.trim() ?? "",
+  }))()`);
+
+  log(
+    JSON.parse(plain(v213Card)).text.includes("上次停在第 3 节") &&
+      JSON.parse(plain(v213Jump)).from === "3" &&
+      JSON.parse(plain(v213Jump)).to === "3" &&
+      JSON.parse(plain(v213Wave)).grid === 1 &&
+      JSON.parse(plain(v213Wave)).hit === 1 &&
+      JSON.parse(plain(v213Wave)).early + JSON.parse(plain(v213Wave)).late === 1 &&
+      JSON.parse(plain(v213Spaced)).pressed === "false" &&
+      JSON.parse(plain(v213Back)).pressed === "true",
+    "曲目卡「上次停在第 3 节」能点 · 波形上标该落/实际落 · 空格开始/停循环 (v0.213.0)",
+    `卡上「${JSON.parse(plain(v213Card)).text}」 · 跳转 ${JSON.parse(plain(v213Jump)).from}-${JSON.parse(plain(v213Jump)).to} · 波形 ${JSON.parse(plain(v213Wave)).grid}/${JSON.parse(plain(v213Wave)).hit}（早 ${JSON.parse(plain(v213Wave)).early} / 晚 ${JSON.parse(plain(v213Wave)).late}） · 空格停「${JSON.parse(plain(v213Spaced)).label}」 · 再按「${JSON.parse(plain(v213Back)).label}」`,
+  );
+
   await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

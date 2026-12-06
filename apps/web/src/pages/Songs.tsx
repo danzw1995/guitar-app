@@ -152,6 +152,8 @@ export default function Songs() {
               ? runRecord.seg
               : undefined,
           segHistory: visibleSegHistory(runRecord),
+          // 走到第几节就停了（v0.213.0）：补账里已经写着，卡片上也给一句、点一下从那儿接着走
+          lastBar: runRecord?.lastBar,
           lastAt:
             [records[melodyId]?.lastAt ?? "", records[strumId]?.lastAt ?? "", runRecord?.lastAt ?? ""]
               .sort()
@@ -614,6 +616,18 @@ export default function Songs() {
                       </>
                     )}
                   </span>
+                )}
+                {row.lastBar !== undefined && (
+                  // 上次走到第几节就停了（v0.213.0）：点一下只圈那一节，从停下的地方接着走
+                  <button
+                    type="button"
+                    className="song-lastbar"
+                    data-song-lastbar={row.lastBar}
+                    title={`上次停在第 ${row.lastBar} 节，点一下接着走`}
+                    onClick={() => followRun(song, undefined, { from: row.lastBar!, to: row.lastBar! })}
+                  >
+                    上次停在第 {row.lastBar} 节
+                  </button>
                 )}
               </div>
               <p className="song-meta">

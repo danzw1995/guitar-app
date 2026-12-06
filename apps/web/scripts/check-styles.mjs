@@ -2277,6 +2277,18 @@ expect("「上次停在第几节」能点、循环时放大的波形是强调色
     head.get("stroke") === "var(--text)"
   );
 })());
+expect("波形上「该落的位置」是灰虚线、「实际落的位置」用强调色；卡上「上次停在第 N 节」是小字链接 (v0.213.0)", (() => {
+  const grid = anyDecls(".song-seg-beat-grid");
+  const hit = anyDecls(".song-seg-beat-hit.early");
+  const bar = anyDecls(".song-lastbar");
+  return (
+    grid.get("stroke") === "var(--muted)" &&
+    (grid.get("stroke-dasharray") || "") !== "" &&
+    hit.get("stroke") === "var(--accent)" &&
+    bar.get("cursor") === "pointer" &&
+    bar.get("font-size") === "11px"
+  );
+})());
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  
 console.log(`失败：${failures.join("、")}`);
   process.exit(1);
