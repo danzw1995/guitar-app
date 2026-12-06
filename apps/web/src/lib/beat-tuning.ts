@@ -81,3 +81,41 @@ export function saveTuning(date: string, bpm: number, beatIndex: number, tuning:
 export function tunedOffset(offsetMs: number, tuning: BeatTuning): number {
   return offsetMs - tuning.shiftMs;
 }
+
+/**
+ * 这一套的全部拍子都挪同样的距离（v0.215.0）。
+ *
+ * 有时候不是某一拍偏，而是整段录音比节拍器早/晚一点（录音起点、或者你习惯性地
+ * 等半拍）。一拍一拍拖太累，拖好一拍之后按一下「这套都挪 N 毫秒」就整套对齐；
+ * 每拍各自的容差保留。
+ */
+export function saveTuningAll(date: string, bpm: number, beatCount: number, shiftMs: number): number {
+  const log = loadTuning();
+  const shift = Math.max(-SHIFT_LIMIT, Math.min(SHIFT_LIMIT, Math.round(shiftMs)));
+  for (let beat = 0; beat < beatCount; beat += 1) {
+    const key = beatTuneKey(date, bpm, beat);
+    log[key] = { ...(log[key] ?? DEFAULT_TUNING), shiftMs: shift };
+  }
+  const keys = Object.keys(log);
+  if (keys.length > MAX) {
+    for (const stale of keys.slice(0, keys.length - MAX)) delete log[stale];
+  }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(log));
+  } catch {
+    // 存不下也不影响这次听
+  }
+  return beatCount;
+}
+
+/** 这一天调过哪几拍（v0.215.0）：统计页「这周」的明细里标一句「调过 2 拍」。 */
+export function tunedBeatsOf(date: string): number[] {
+  const beats: number[] = [];
+  for (const key of Object.keys(loadTuning())) {
+    const [day, , beat] = key.split("\u0000");
+    if (day !== date) continue;
+    const index = Number(beat);
+    if (Number.isInteger(index) && index >= 0) beats.push(index);
+  }
+  return [...new Set(beats)].sort((a, b) => a - b);
+}

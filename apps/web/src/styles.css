@@ -7677,6 +7677,124 @@ button.steady-best-tag:hover {
   outline-offset: 1px;
 }
 
+/* 整套都挪（v0.215.0）：拖好一拍之后，一键把同一套的每一拍按同样的距离对齐 */
+.song-seg-beat-apply {
+  margin-left: 6px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.song-seg-beat-apply:hover {
+  border-color: var(--accent);
+}
+
+.song-seg-beat-tune-done {
+  margin-left: 6px;
+  color: var(--green);
+  font-size: 12px;
+}
+
+/* 「这周」明细里标一句「调过 2 拍」（v0.215.0）：那天的录音回放被手动挪过落点 */
+.song-seg-day-tuned {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* 跟练回执里那一拍的小波形（v0.215.0）：和统计页同一套线，拖法一样 */
+.beat-tune {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.beat-tune-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.beat-tune-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.beat-tune-nav {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.beat-tune-nav .chip {
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.beat-tune-ms.early {
+  color: var(--accent);
+}
+
+.beat-tune-svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: 44px;
+}
+
+.beat-tune-wave {
+  fill: var(--accent);
+  fill-opacity: 0.42;
+  stroke: var(--accent);
+  stroke-width: 0.8;
+}
+
+.beat-tune-band {
+  fill: rgba(232, 176, 75, 0.1);
+}
+
+.beat-tune-grid {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.beat-tune-hit {
+  stroke: var(--muted);
+  stroke-width: 1.6;
+}
+
+.beat-tune-hit.early {
+  stroke: var(--accent);
+}
+
+.beat-tune-grab {
+  fill: transparent;
+  cursor: ew-resize;
+}
+
+.beat-tune-grab:hover {
+  fill: rgba(232, 176, 75, 0.12);
+}
+
+.beat-tune-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* 「那天」：一行里两个动作——点时间再练一遍，点「那天」看那天练了什么（v0.204.0）
    不画虚线下划线：12px 的中文上，点线正好压在字底，像被划掉了 */
 .song-seg-run-day {

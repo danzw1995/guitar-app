@@ -11,6 +11,7 @@ import {
 } from "@guitar/core";
 import { degreeName, degreesOf } from "../lib/degrees";
 import { useMetronome } from "../hooks/useMetronome";
+import BeatTuneWave from "./BeatTuneWave";
 import { useTone } from "../hooks/useTone";
 import { useAudioVolume, volumeLabel } from "../lib/audio-bus";
 import { loadRhythm, loadSettings, saveSettings } from "../lib/storage";
@@ -209,6 +210,9 @@ export default function FollowAlong({
     () => judgeLevelOverride ?? loadSettings().judgeTolerance,
   );
   const [judgeNote, setJudgeNote] = useState("");
+  // 判完稳把这一遍的逐拍落点与录音留下来（v0.215.0）：回执上能直接拖这两根线
+  const [judgeTune, setJudgeTune] = useState<{ date: string; bpm: number; offsets: number[]; audio: string } | null>(null);
+  const [tuneBeat, setTuneBeat] = useState(0);
   const [judgeBusy, setJudgeBusy] = useState(false);
   const judgeStreamRef = useRef<MediaStream | null>(null);
   const judgeRecorderRef = useRef<MediaRecorder | null>(null);
@@ -557,6 +561,27 @@ export default function FollowAlong({
             setJudgeNote("这一遍的起音太少，判不出稳不稳。");
             return;
           }
+          void (async () => {
+            const readUrl = await new Promise<string>((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result ?? ""));
+              reader.onerror = () => resolve("");
+              reader.readAsDataURL(blob);
+            });
+            if (readUrl === "") return;
+            const worst = report.offsets.reduce(
+              (worstIndex, value, index) =>
+                Math.abs(value) > Math.abs(report.offsets[worstIndex] ?? 0) ? index : worstIndex,
+              0,
+            );
+            setJudgeTune({
+              date: new Date().toLocaleDateString("sv-SE"),
+              bpm,
+              offsets: report.offsets,
+              audio: readUrl,
+            });
+            setTuneBeat(worst);
+          })();
           setJudgeNote(
             `这一遍 ±${Math.round(report.stdevMs)} 毫秒（踩到 ${report.hits.length} 下，按「${JUDGE_LABEL[judgeLevel]}」算）：${report.verdict}`,
           );
@@ -1277,6 +1302,17 @@ export default function FollowAlong({
                   : ` · 第 ${done.roundIndex} 轮，比上一轮（${done.roundBefore} BPM）慢 ${done.roundBefore - done.bpm}`
               : ""}
           </p>
+          {judgeTune !== null && (
+            <BeatTuneWave
+              date={judgeTune.date}
+              bpm={judgeTune.bpm}
+              beatIndex={Math.min(tuneBeat, judgeTune.offsets.length - 1)}
+              beatCount={judgeTune.offsets.length}
+              offsets={judgeTune.offsets}
+              audio={judgeTune.audio}
+              onBeatChange={setTuneBeat}
+            />
+          )}
           {(judgeBusy || judgeNote !== "") && (
             <p className="follow-judge" role="status">
               {judgeBusy ? "在算这一遍的落点…" : judgeNote}

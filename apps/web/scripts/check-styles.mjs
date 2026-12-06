@@ -2301,6 +2301,20 @@ expect("波形上的两根线能拖：光标是左右箭头，容差带是淡黄
   );
 })());
 
+expect("「整套都挪」点得动、「调过 N 拍」是小字、跟练回执里的小波形能拖 (v0.215.0)", (() => {
+  const apply = anyDecls(".song-seg-beat-apply");
+  const tuned = anyDecls(".song-seg-day-tuned");
+  const svg = anyDecls(".beat-tune-svg");
+  const grab = anyDecls(".beat-tune-grab");
+  return (
+    apply.get("cursor") === "pointer" &&
+    parseFloat(apply.get("min-height") || "0") >= TAP_MIN &&
+    tuned.get("font-size") === "11px" &&
+    (svg.get("max-width") || "").includes("420") &&
+    grab.get("cursor") === "ew-resize"
+  );
+})());
+
 console.log(`\n${checked - failures.length}/${checked} 项通过`);if (failures.length) {  
 console.log(`失败：${failures.join("、")}`);
   process.exit(1);

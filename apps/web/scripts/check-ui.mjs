@@ -9187,6 +9187,118 @@ try {
     );
   }
 
+    // 18bb) v0.215.0：拖好的落点能「整套都挪」；这周明细里标出「调过 N 拍」
+  {
+    await ab(["open", `${URL}?r=${Date.now()}#stats`]);
+    await sleep(900);
+    await js(`(() => {
+      const rate = 8000;
+      const samples = rate * 2;
+      const buffer = new ArrayBuffer(44 + samples * 2);
+      const view = new DataView(buffer);
+      const ascii = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+      ascii(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); ascii(8, "WAVEfmt ");
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true); ascii(36, "data"); view.setUint32(40, samples * 2, true);
+      for (let i = 0; i < samples; i += 1) {
+        const t = i / rate;
+        const envelope = 0.3 + 0.28 * Math.sin(2 * Math.PI * 3 * t);
+        view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 220 * t) * envelope * 32767), true);
+      }
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+      const audio = "data:audio/wav;base64," + btoa(binary);
+      const today = new Date().toLocaleDateString("sv-SE");
+      localStorage.setItem("chk53.rhythm", localStorage.getItem("guitar.rhythm.v1") ?? "");
+      localStorage.setItem("guitar.rhythm.v1", JSON.stringify({
+        "song-star-run": {
+          bestBpm: 84, sessions: 3, minutes: 6, lastAt: today,
+          title: "小星星 · 整首连弹", wholeRuns: 0, lastBar: 3,
+          seg: { from: 2, to: 3 }, segHistory: [{ from: 2, to: 3, at: today, times: 3 }],
+          days: [{ date: today, minutes: 6 }],
+          steadyHistory: [
+            { date: today, bpm: 92, stdevMs: 9, fromBar: 2, toBar: 3 },
+            { date: today, bpm: 88, stdevMs: 8, fromBar: 2, toBar: 3 },
+            { date: today, bpm: 84, stdevMs: 7, fromBar: 2, toBar: 3 },
+            { date: today, bpm: 92, stdevMs: 9, fromBar: 2, toBar: 3 },
+            { date: today, bpm: 80, stdevMs: 6, fromBar: 2, toBar: 3 },
+          ],
+        },
+      }));
+      localStorage.setItem("guitar.steady.v1", JSON.stringify([
+        { id: "seed-215", date: today, bpm: 84, stdevMs: 7, bars: 8, fromBar: 2, toBar: 3, offsets: [-9, 14, -2, 5], audio },
+      ]));
+      localStorage.setItem("guitar.beatTuning.v1", JSON.stringify({ [today + "\\u000084\\u00001"]: { shiftMs: 18, tolMs: 30 } }));
+      localStorage.setItem("guitar.settings.v1", JSON.stringify({ theme: "dark" }));
+      return "ok";
+    })()`);
+    await ab(["reload"]);
+    await sleep(1400);
+    await js(`(() => { document.querySelector(".song-seg-week")?.click(); return "ok"; })()`);
+    await sleep(350);
+    const v215Week = await js(`(() => {
+      const rows = [...document.querySelectorAll(".song-seg-week-list li")];
+      const last = rows[rows.length - 1];
+      return last ? last.textContent : "";
+    })()`);
+    await js(`(() => { document.querySelector(".song-seg-count")?.click(); return "ok"; })()`);
+    await sleep(320);
+    await js(`(() => { document.querySelector(".song-seg-run-slow-btn")?.click(); return "ok"; })()`);
+    await sleep(320);
+    await js(`(() => {
+      const original = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = () => Promise.resolve();
+      document.querySelector(".song-seg-beat-loop")?.click();
+      HTMLMediaElement.prototype.play = original;
+      return "ok";
+    })()`);
+    await sleep(1500);
+    await js(`(() => {
+      const svg = document.querySelector("[data-beat-wave]");
+      const handle = svg?.querySelectorAll(".song-seg-beat-tune")[0];
+      if (!svg || !handle) return "none";
+      const rect = svg.getBoundingClientRect();
+      handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: rect.left + rect.width * 0.25, clientY: rect.top + rect.height * 0.7, pointerId: 11 }));
+      window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: rect.left + rect.width * 0.45, clientY: rect.top + rect.height * 0.7, pointerId: 11 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: rect.left + rect.width * 0.45, clientY: rect.top + rect.height * 0.7, pointerId: 11 }));
+      return "ok";
+    })()`);
+    await sleep(450);
+    const v215Apply = await js(`(() => {
+      const node = document.querySelector(".song-seg-beat-apply");
+      return node ? node.textContent : "";
+    })()`);
+    await js(`(() => { document.querySelector(".song-seg-beat-apply")?.click(); return "ok"; })()`);
+    await sleep(350);
+    const v215Done = await js(`(() => {
+      const node = document.querySelector(".song-seg-beat-tune-done");
+      const stored = JSON.parse(localStorage.getItem("guitar.beatTuning.v1") ?? "{}");
+      const values = Object.values(stored);
+      const same = values.every((item) => item.shiftMs === values[0]?.shiftMs);
+      return JSON.stringify({ done: node ? node.textContent : "", count: values.length, same, shift: values[0]?.shiftMs ?? 0 });
+    })()`);
+    await js(`(() => {
+      localStorage.setItem("guitar.rhythm.v1", localStorage.getItem("chk53.rhythm") ?? "");
+      localStorage.removeItem("chk53.rhythm");
+      localStorage.removeItem("guitar.beatTuning.v1");
+      return "ok";
+    })()`);
+    const weekText = String(v215Week).replace(/^"|"$/g, "");
+    const applyText = String(v215Apply).replace(/^"|"$/g, "");
+    const doneInfo = JSON.parse(JSON.parse(v215Done));
+    log(
+      weekText.includes("调过 1 拍") &&
+        applyText.includes("整套都挪") &&
+        doneInfo.count === 4 &&
+        doneInfo.same === true &&
+        Math.abs(doneInfo.shift) > 10,
+      "统计页：拖好的落点能「整套都挪」（写好 4 拍）；这周明细标着「调过 1 拍」(v0.215.0)",
+      `这周「${weekText}」· 按钮「${applyText}」· 回执「${doneInfo.done}」· ${doneInfo.count} 拍 shift ${doneInfo.shift}`,
+    );
+  }
+
 await ab(["open", `${URL}?r=${Date.now()}#rhythm`]);
 
 } catch (error) {

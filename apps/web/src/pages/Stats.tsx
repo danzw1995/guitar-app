@@ -43,7 +43,7 @@ import {
 import { bestRun, compareRunOf, downloadAudio, downloadDataUrl, downloadText, loadLoops, loadRuns, restoreRuns, runMetaMarkdown, worstClipOf, steadyTrend, steadyWindow, type SteadyRun } from "../lib/steady";
 import { addMakeup, loadMakeups, makeupsBetween, setMakeupDone } from "../lib/makeup";
 import { decodeWave, waveShapePath } from "../lib/wave";
-import { saveTuning, tuningOf } from "../lib/beat-tuning";
+import { saveTuningAll, saveTuning, tunedBeatsOf, tuningOf } from "../lib/beat-tuning";
 import { loadRounds } from "../lib/rounds";
 import { JUDGE_LEVEL_LABEL, clearJudgeLevel, loadJudgeLevels, setJudgeLevel } from "../lib/judge-levels";
 import { goTo, parseHash } from "../lib/nav";
@@ -624,6 +624,8 @@ export default function Stats() {
     tolMs: number;
   } | null>(null);
   const [beatPlayhead, setBeatPlayhead] = useState(0);
+  /** 「整套都挪」之后的回执（v0.215.0）：一句话，换拍就清掉 */
+  const [beatTuneNote, setBeatTuneNote] = useState<string | null>(null);
   const loopWindowRef = useRef<{ start: number; end: number } | null>(null);
   /** 上一次循环过的那一拍（v0.213.0）：空格停掉之后再按一下，从同一拍接着循环。 */
   const lastBeatRef = useRef<{
@@ -2661,6 +2663,13 @@ export default function Stats() {
                               >
                                 {item.date.slice(5)} ·{" "}
                                 {item.minutes > 0 ? `${Math.round(item.minutes)} 分钟` : "不到一分钟"}
+                                {/* 那天把某一拍的「该落」拖过（v0.215.0）：写在日期后面，一眼看得见 */}
+                                {tunedBeatsOf(item.date).length > 0 && (
+                                  <span className="song-seg-day-tuned">
+                                    {" · 调过 "}
+                                    {tunedBeatsOf(item.date).length} 拍
+                                  </span>
+                                )}
                               </button>
                               {(dayRange !== undefined || item.fastest !== null) && (
                                 <button
@@ -3001,7 +3010,29 @@ export default function Stats() {
                                                   <span className="song-seg-beat-tune-note">
                                                     「该落」{waved.shiftMs === 0 ? "在拍点上" : waved.shiftMs > 0 ? `往后挪了 ${waved.shiftMs} 毫秒` : `往前挪了 ${Math.abs(waved.shiftMs)} 毫秒`}
                                                     ，容差 ±{waved.tolMs} 毫秒——拖虚线或带子边能改。
+                                                    {waved.shiftMs !== 0 && (
+                                                      <button
+                                                        type="button"
+                                                        className="song-seg-beat-apply"
+                                                        title={`这一套的每一拍都按这个距离挪（共 ${offsets.length} 拍）`}
+                                                        onClick={() => {
+                                                          const count = saveTuningAll(
+                                                            waved.run.date,
+                                                            waved.run.bpm,
+                                                            offsets.length,
+                                                            waved.shiftMs,
+                                                          );
+                                                          setBeatWave((current) => (current === null ? current : { ...current }));
+                                                          setBeatTuneNote(`这一套 ${count} 拍都挪了 ${waved.shiftMs} 毫秒。`);
+                                                        }}
+                                                      >
+                                                        整套都挪 {waved.shiftMs} 毫秒
+                                                      </button>
+                                                    )}
                                                   </span>
+                                                )}
+                                                {beatTuneNote !== null && (
+                                                  <span className="song-seg-beat-tune-done" role="status">{beatTuneNote}</span>
                                                 )}
                                               </p>
                                               <div className="song-seg-beat-head">
