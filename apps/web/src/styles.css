@@ -1360,9 +1360,9 @@ button.steady-best-tag:hover {
   font-size: 12px;
 }
 
+/* 「补」这个字省掉：右边按钮已经写着「补一首」，下拉紧挨着反而会让字被压住（v0.214.0 起全宽度都省） */
 .practice-gap-label {
-  flex: none;
-  color: var(--muted);
+  display: none;
 }
 
 .practice-gap-select {
@@ -1377,12 +1377,7 @@ button.steady-best-tag:hover {
   font-size: 12px;
 }
 
-/* 窄屏上「补」和「补一首」重复，留下拉就行（v0.211.0） */
-@media (max-width: 720px) {
-  .practice-gap-label {
-    display: none;
-  }
-}
+
 @media (max-width: 720px) {
   .curve-list li {
     grid-template-columns: 1fr auto;
